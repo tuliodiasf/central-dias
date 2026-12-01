@@ -418,10 +418,10 @@ function cardH(l){
     ${l.ia_resumo?'<div class="badge b-purple" style="margin-top:6px">Pré-atendido pela IA</div>':''}
     ${l.cliente_info&&!l.recorrente&&!['ganho','perdido'].includes(l.etapa)?`<div class="badge ${l.cliente_info.startsWith('Já comprou')?'b-green':'b-gray'}" style="margin-top:6px" title="${esc(l.cliente_info)}">${l.cliente_info.startsWith('Já comprou')?'Já comprou com a gente':'Cliente da base'}</div>`:''}
     ${l.etapa==='triagem'?`<div class="row" style="margin-top:8px"><button class="btn bk bsm" style="flex:1" onclick="event.stopPropagation();moverEtapa(${l.id},'novo')">É lead</button><button class="btn bs bsm" style="flex:1;border-color:#93c5fd;color:#1e3a8a" onclick="event.stopPropagation();marcarRecorrente(${l.id},true)">Recorrente</button><button class="btn bs bsm" style="flex:1" onclick="event.stopPropagation();ignorarLead(${l.id})">Ignorar</button></div>`:''}
-    ${l.etapa==='agendado'?(l.os_numero?`<div class="osk ${l.os_status==='divergente'?'div':''}" onclick="event.stopPropagation();modalOS(${l.id})" title="Clique para trocar a OS"><b>OS ${esc(String(l.os_numero))}</b> · ${esc(OS_ST[l.os_status]||'lançada')}</div>`:`<div class="row" style="margin-top:8px"><button class="btn bg bsm" style="flex:1" onclick="event.stopPropagation();modalOS(${l.id})">Chegou: lançar OS</button><button class="btn bs bsm" style="flex:1" onclick="event.stopPropagation();modalAgendar(${l.id})">Remarcar</button></div>`):''}
+    ${l.etapa==='agendado'?(l.os_numero?`<div class="osk ${['divergente','inativa'].includes(l.os_status)?'div':''}" onclick="event.stopPropagation();modalOS(${l.id})" title="Clique para trocar a OS"><b>OS ${esc(String(l.os_numero))}</b> · ${esc(OS_ST[l.os_status]||'lançada')}</div>`:`<div class="row" style="margin-top:8px"><button class="btn bg bsm" style="flex:1" onclick="event.stopPropagation();modalOS(${l.id})">Chegou: lançar OS</button><button class="btn bs bsm" style="flex:1" onclick="event.stopPropagation();modalAgendar(${l.id})">Remarcar</button></div>`):''}
   </div>`;
 }
-const OS_ST={pendente:'robô confere após o faturamento',aguardando:'OS aberta, aguardando faturamento',divergente:'nome e telefone não batem: conferir',sugerido:'possível ganho: confirmar',confirmado:'confirmada'};
+const OS_ST={pendente:'robô confere após o faturamento',aguardando:'OS aberta, aguardando faturamento',divergente:'nome e telefone não batem: conferir',sugerido:'possível ganho: confirmar',confirmado:'confirmada',inativa:'O.S. INATIVADA no OI: decidir'};
 function renderBoard(){
   const ls=LEADS.filter(filtroBusca);
   $('board').innerHTML=ETAPAS.map(([k,lbl])=>{
@@ -733,8 +733,8 @@ async function abrirFicha(id,refresh){
   const etapasPill=ETAPAS.filter(e=>e[0]!=='triagem'||l.etapa==='triagem').map(([k,lb])=>`<button class="pill ${l.etapa===k?'on':''}" onclick="moverEtapa(${id},'${k}')">${lb}</button>`).join('')
     +`<button class="pill ganho ${l.etapa==='ganho'?'on':''}" onclick="moverEtapa(${id},'ganho')">Ganho</button><button class="pill perdido ${l.etapa==='perdido'?'on':''}" onclick="moverEtapa(${id},'perdido')">Perdido</button><button class="pill ${l.etapa==='nutricao'?'on':''}" style="${l.etapa==='nutricao'?'background:#6d28d9;border-color:#6d28d9;color:#fff':'border-color:#c4b5fd;color:#5b21b6'}" onclick="moverEtapa(${id},'nutricao')">Nutrição</button><button class="pill" style="border-color:#0f766e;color:#0f766e;font-weight:700" onclick="modalRetorno(${id})">📅 Retornar em...</button>`;
   let osBox='';
-  if(l.os_numero){const st={pendente:['yellow','Aguardando conferência do robô'],aguardando:['yellow','OS aberta, aguardando faturamento'],confirmado:['green','Confirmado'],divergente:['red','Divergente: conferir'],sugerido:['purple','Possível ganho: confirmar?']}[l.os_status||'pendente'];
-    osBox=`<div class="box ${st[0]}"><b>OS ${esc(l.os_numero)}</b> · ${st[1]}${l.os_valor?' · faturado '+brl(l.os_valor):''}${l.os_detalhe?'<br><span style="font-size:12px">'+esc(l.os_detalhe)+'</span>':''}</div>
+  if(l.os_numero){const ST_OS={pendente:['yellow','Aguardando conferência do robô'],aguardando:['yellow','OS aberta, aguardando faturamento'],confirmado:['green','Confirmado'],divergente:['red','Divergente: conferir'],sugerido:['purple','Possível ganho: confirmar?'],inativa:['red','O.S. INATIVADA no Oficina Inteligente']};const st=ST_OS[l.os_status]||ST_OS.pendente;
+    osBox=`<div class="box ${st[0]}"><b>OS ${esc(l.os_numero)}</b> · ${st[1]}${l.os_valor?' · faturado '+brl(l.os_valor):''}${l.os_detalhe?'<br><span style="font-size:12px">'+esc(l.os_detalhe)+'</span>':''}${l.os_status==='inativa'?'<br><span style="font-size:12px"><b>O que fazer:</b> marque Perdido, Nutrição ou Retornar em (acima), ou Trocar OS se o cliente abriu outra O.S.</span>':''}</div>
     <div class="row">${['divergente','sugerido'].includes(l.os_status)?`<button class="btn bg bsm" onclick="confirmarOS(${id})">Confirmar ganho</button><button class="btn bs bsm" onclick="patch(${id},{os_numero:null,os_status:null,os_detalhe:null},['os','OS desvinculada'])">Não é desse lead</button>`:''}<button class="btn bs bsm" onclick="modalOS(${id})">Trocar OS</button></div>`;}
   else osBox=`<div class="muted">Nenhuma OS vinculada.</div><div><button class="btn bg bsm" onclick="modalOS(${id})">Lançar OS</button></div>`;
   let regua='';
@@ -792,17 +792,21 @@ async function salvarDados(id){
 async function confirmarOS(id){ await patch(id,{os_status:'confirmado',etapa:'ganho',os_detalhe:'Confirmado manualmente por '+nomeUser(U.email)},['ganho','Ganho confirmado manualmente']); toast('Ganho confirmado'); }
 
 /* ═══ GANHOS / PERDIDOS / NUTRIÇÃO ═══ */
+let GANHOS_FILTRO='';
 function renderGanhos(){
   const conf=LEADS.filter(l=>l.os_numero&&l.etapa!=='perdido').filter(filtroBusca).sort((a,b)=>new Date(b.ganho_em||b.atualizado_em)-new Date(a.ganho_em||a.atualizado_em));
   const sug=LEADS.filter(l=>l.os_status==='sugerido');
   const tot=conf.filter(l=>l.etapa==='ganho').reduce((s,l)=>s+Number(l.os_valor||0),0);
-  const st={pendente:['b-yellow','Aguardando conferência'],aguardando:['b-yellow','Aguardando faturamento'],confirmado:['b-green','Confirmado'],divergente:['b-red','Divergente: conferir'],sugerido:['b-blue','Possível ganho: confirmar?']};
+  const st={pendente:['b-yellow','Aguardando conferência'],aguardando:['b-yellow','Aguardando faturamento'],confirmado:['b-green','Confirmado'],divergente:['b-red','Divergente: conferir'],sugerido:['b-blue','Possível ganho: confirmar?'],inativa:['b-red','O.S. inativada: decidir']};
+  const nIna=conf.filter(l=>l.os_status==='inativa').length;
+  const lista=GANHOS_FILTRO==='inativa'?conf.filter(l=>l.os_status==='inativa'):conf;
   $('kv-ganhos').innerHTML=`<div class="mets"><div class="met"><div class="l">Ganhos confirmados</div><div class="v">${conf.filter(l=>l.etapa==='ganho').length}</div></div>
     <div class="met dark"><div class="l">Faturado</div><div class="v">${brl(tot)}</div><div class="s">valor real das OS</div></div>
-    <div class="met"><div class="l">Para conferir</div><div class="v">${conf.filter(l=>['divergente','sugerido'].includes(l.os_status)).length}</div><div class="s">divergentes e sugestões do robô</div></div></div>
-    <div class="card"><h3>Ganhos e conferência do robô</h3><div class="muted" style="margin:-6px 0 10px">O robô cruza OS × nome × telefone no Oficina Inteligente 3x ao dia.</div>
+    <div class="met"><div class="l">Para conferir</div><div class="v">${conf.filter(l=>['divergente','sugerido'].includes(l.os_status)).length}</div><div class="s">divergentes e sugestões do robô</div></div>
+    <div class="met" style="cursor:pointer;${nIna?'border:1px solid #fecaca;background:#fef2f2':''}" onclick="GANHOS_FILTRO=GANHOS_FILTRO==='inativa'?'':'inativa';renderGanhos()"><div class="l">O.S. inativadas</div><div class="v" style="${nIna?'color:#b91c1c':''}">${nIna}</div><div class="s">${GANHOS_FILTRO==='inativa'?'mostrando só elas · clique p/ ver todas':'inativadas no OI · clique p/ filtrar'}</div></div></div>
+    <div class="card"><h3>Ganhos e conferência do robô</h3><div class="muted" style="margin:-6px 0 10px">O robô cruza OS × nome × telefone no Oficina Inteligente 3x ao dia e marca as O.S. que foram inativadas no OI.</div>
     <div class="scroll-x"><table><thead><tr><th>Lead</th><th>Origem</th><th>OS</th><th>Conferência</th><th class="num">Faturado</th></tr></thead><tbody>
-    ${conf.map(l=>`<tr class="tr-click" onclick="abrirFicha(${l.id})"><td><b>${esc(l.nome||foneFmt(l.telefone))}</b><div class="muted">${esc(l.carro||'')}</div></td><td>${campBadge(l)}</td><td><b>${esc(l.os_numero)}</b></td><td><span class="badge ${(st[l.os_status]||st.pendente)[0]}">${(st[l.os_status]||st.pendente)[1]}</span><div class="muted" style="margin-top:3px">${esc(l.os_detalhe||'')}</div></td><td class="num"><b>${l.os_valor?brl(l.os_valor):'-'}</b></td></tr>`).join('')||'<tr><td colspan="5" class="empty">Nenhuma OS lançada ainda.</td></tr>'}
+    ${lista.map(l=>`<tr class="tr-click" onclick="abrirFicha(${l.id})"><td><b>${esc(l.nome||foneFmt(l.telefone))}</b><div class="muted">${esc(l.carro||'')}</div></td><td>${campBadge(l)}</td><td><b>${esc(l.os_numero)}</b></td><td><span class="badge ${(st[l.os_status]||st.pendente)[0]}">${(st[l.os_status]||st.pendente)[1]}</span><div class="muted" style="margin-top:3px">${esc(l.os_detalhe||'')}</div></td><td class="num"><b>${l.os_valor?brl(l.os_valor):'-'}</b></td></tr>`).join('')||'<tr><td colspan="5" class="empty">Nenhuma OS lançada ainda.</td></tr>'}
     </tbody></table></div></div>`;
 }
 function barras(arr,cor){const max=Math.max(1,...arr.map(a=>a[1]));return arr.map(a=>`<div style="margin-bottom:10px"><div class="row" style="justify-content:space-between"><span>${esc(a[0])}</span><b>${a[1]}</b></div><div class="bar"><i style="width:${Math.round(a[1]/max*100)}%;background:${cor}"></i></div></div>`).join('')||'<div class="empty">Sem dados</div>';}
