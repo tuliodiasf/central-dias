@@ -190,7 +190,7 @@ code{background:var(--gray-bg);padding:3px 7px;border-radius:6px;font-size:12px;
       <div><div class="ptitle">Painel de Tráfego</div><div class="psub">investimento, leads e retorno real em OS faturadas</div></div>
       <div class="row">
         <select id="pn-per" onchange="renderPainel()" style="border:1.5px solid var(--border);border-radius:8px;padding:8px 10px;min-height:40px">
-          <option value="hoje">Hoje</option><option value="ontem">Ontem</option><option value="7">Últimos 7 dias</option><option value="14">Últimos 14 dias</option><option value="mes" selected>Mês atual</option><option value="30">Últimos 30 dias</option><option value="mesant">Mês passado</option><option value="90">Últimos 90 dias</option><option value="custom">Personalizado...</option>
+          <option value="hoje">Hoje</option><option value="ontem">Ontem</option><option value="7">Últimos 7 dias</option><option value="14">Últimos 14 dias</option><option value="mes" selected>Mês atual</option><option value="30">Últimos 30 dias</option><option value="mesant">Mês passado</option><option value="90">Últimos 90 dias</option><option value="tudo">Desde o início do CRM</option><option value="custom">Personalizado...</option>
         </select>
         <span id="pn-custom" style="display:none" class="row"><input type="date" id="pn-de" onchange="renderPainel()" style="border:1.5px solid var(--border);border-radius:8px;padding:7px 8px;min-height:40px"><span class="muted">até</span><input type="date" id="pn-ate" onchange="renderPainel()" style="border:1.5px solid var(--border);border-radius:8px;padding:7px 8px;min-height:40px"></span>
         <select id="pn-canal" onchange="renderPainel()" style="border:1.5px solid var(--border);border-radius:8px;padding:8px 10px;min-height:40px">
@@ -792,18 +792,27 @@ async function salvarDados(id){
 async function confirmarOS(id){ await patch(id,{os_status:'confirmado',etapa:'ganho',os_detalhe:'Confirmado manualmente por '+nomeUser(U.email)},['ganho','Ganho confirmado manualmente']); toast('Ganho confirmado'); }
 
 /* ═══ GANHOS / PERDIDOS / NUTRIÇÃO ═══ */
-let GANHOS_FILTRO='';
+let GANHOS_FILTRO='', GANHOS_MES=null;
+const mesK=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');};
+const mesLbl=k=>{const [a,b]=k.split('-').map(Number);return ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'][b-1]+'/'+a;};
 function renderGanhos(){
-  const conf=LEADS.filter(l=>l.os_numero&&l.etapa!=='perdido').filter(filtroBusca).sort((a,b)=>new Date(b.ganho_em||b.atualizado_em)-new Date(a.ganho_em||a.atualizado_em));
+  if(GANHOS_MES===null)GANHOS_MES=mesK(new Date());
+  const meses=[...new Set(LEADS.filter(l=>l.etapa==='ganho'&&l.ganho_em).map(l=>mesK(l.ganho_em)).concat([mesK(new Date())]))].sort().reverse();
+  // pendências (aguardando, divergente, inativa...) aparecem sempre; ganhos só do mês escolhido
+  const noMes=l=>l.etapa!=='ganho'||!GANHOS_MES||(l.ganho_em&&mesK(l.ganho_em)===GANHOS_MES);
+  const conf=LEADS.filter(l=>l.os_numero&&l.etapa!=='perdido').filter(noMes).filter(filtroBusca).sort((a,b)=>new Date(b.ganho_em||b.atualizado_em)-new Date(a.ganho_em||a.atualizado_em));
   const sug=LEADS.filter(l=>l.os_status==='sugerido');
   const tot=conf.filter(l=>l.etapa==='ganho').reduce((s,l)=>s+Number(l.os_valor||0),0);
   const st={pendente:['b-yellow','Aguardando conferência'],aguardando:['b-yellow','Aguardando faturamento'],confirmado:['b-green','Confirmado'],divergente:['b-red','Divergente: conferir'],sugerido:['b-blue','Possível ganho: confirmar?'],inativa:['b-red','O.S. inativada: decidir']};
   const nIna=conf.filter(l=>l.os_status==='inativa').length;
   const lista=GANHOS_FILTRO==='inativa'?conf.filter(l=>l.os_status==='inativa'):conf;
-  $('kv-ganhos').innerHTML=`<div class="mets"><div class="met"><div class="l">Ganhos confirmados</div><div class="v">${conf.filter(l=>l.etapa==='ganho').length}</div></div>
+  const gMes=LEADS.filter(l=>l.etapa==='ganho'&&(!GANHOS_MES||(l.ganho_em&&mesK(l.ganho_em)===GANHOS_MES)));
+  $('kv-ganhos').innerHTML=`<div class="row" style="gap:8px;margin-bottom:12px;flex-wrap:wrap"><b>Mês:</b><select onchange="GANHOS_MES=this.value;renderGanhos()" style="border:1.5px solid var(--border);border-radius:8px;padding:7px 10px;min-height:38px">${meses.map(m=>`<option value="${m}" ${m===GANHOS_MES?'selected':''}>${mesLbl(m)}</option>`).join('')}<option value="" ${GANHOS_MES===''?'selected':''}>Todos os meses</option></select><span class="muted" style="font-size:12px">O.S. aguardando, divergentes e inativadas aparecem sempre, de qualquer mês.</span></div>
+    <div class="mets"><div class="met"><div class="l">Ganhos confirmados</div><div class="v">${conf.filter(l=>l.etapa==='ganho').length}</div></div>
     <div class="met dark"><div class="l">Faturado</div><div class="v">${brl(tot)}</div><div class="s">valor real das OS</div></div>
     <div class="met"><div class="l">Para conferir</div><div class="v">${conf.filter(l=>['divergente','sugerido'].includes(l.os_status)).length}</div><div class="s">divergentes e sugestões do robô</div></div>
     <div class="met" style="cursor:pointer;${nIna?'border:1px solid #fecaca;background:#fef2f2':''}" onclick="GANHOS_FILTRO=GANHOS_FILTRO==='inativa'?'':'inativa';renderGanhos()"><div class="l">O.S. inativadas</div><div class="v" style="${nIna?'color:#b91c1c':''}">${nIna}</div><div class="s">${GANHOS_FILTRO==='inativa'?'mostrando só elas · clique p/ ver todas':'inativadas no OI · clique p/ filtrar'}</div></div></div>
+    ${resultadoOrigem(gMes,'De onde vieram os ganhos'+(GANHOS_MES?' · '+mesLbl(GANHOS_MES):' · todos os meses'),'mesma conta do Painel de Tráfego')}
     <div class="card"><h3>Ganhos e conferência do robô</h3><div class="muted" style="margin:-6px 0 10px">O robô cruza OS × nome × telefone no Oficina Inteligente 3x ao dia e marca as O.S. que foram inativadas no OI.</div>
     <div class="scroll-x"><table><thead><tr><th>Lead</th><th>Origem</th><th>OS</th><th>Conferência</th><th class="num">Faturado</th></tr></thead><tbody>
     ${lista.map(l=>`<tr class="tr-click" onclick="abrirFicha(${l.id})"><td><b>${esc(l.nome||foneFmt(l.telefone))}</b><div class="muted">${esc(l.carro||'')}</div></td><td>${campBadge(l)}</td><td><b>${esc(l.os_numero)}</b></td><td><span class="badge ${(st[l.os_status]||st.pendente)[0]}">${(st[l.os_status]||st.pendente)[1]}</span><div class="muted" style="margin-top:3px">${esc(l.os_detalhe||'')}</div></td><td class="num"><b>${l.os_valor?brl(l.os_valor):'-'}</b></td></tr>`).join('')||'<tr><td colspan="5" class="empty">Nenhuma OS lançada ainda.</td></tr>'}
@@ -838,6 +847,35 @@ function renderNutricao(){
 }
 
 /* ═══ PAINEL ═══ */
+// Origem de cada ganho. A soma de todas as origens fecha com o total da tela Ganhos.
+const ORIGENS=[
+  ['trafego','Tráfego pago (com código)','Google e Meta, entra no ROAS','#111'],
+  ['triagem','Chegou sem código','WhatsApp sem código de campanha: anúncio sem código, indicação ou orgânico','#b45309'],
+  ['site','Site orgânico','código SITE, sem anúncio','#2563eb'],
+  ['base','Cliente da base','já tinha OS no Oficina Inteligente','#64748b'],
+  ['recorrente','Cliente recorrente','já é da casa e chamou para agendar','#0f766e'],
+  ['nutricao','Voltou da Nutrição','reativado pela régua','#6d28d9'],
+  ['manual','Lançado à mão','criado direto no CRM','#94a3b8']];
+function origemLead(l){
+  if(l.recorrente)return 'recorrente';
+  const c=l.campanha?CAMPS.find(x=>x.codigo===l.campanha):null;
+  if(c&&(c.canal==='google'||c.canal==='meta'))return 'trafego';
+  if(c||l.campanha==='SITE')return 'site';
+  if(l.origem==='base')return 'base';
+  if(l.origem==='nutricao')return 'nutricao';
+  if(l.origem==='triagem')return 'triagem';
+  return 'manual';
+}
+function resultadoOrigem(gs,titulo,nota){
+  const tot=gs.reduce((s,l)=>s+Number(l.os_valor||0),0);
+  const lin=ORIGENS.map(([k,lb,ds,cor])=>{const g=gs.filter(l=>origemLead(l)===k),f=g.reduce((s,l)=>s+Number(l.os_valor||0),0);return{k,lb,ds,cor,n:g.length,f};}).filter(r=>r.n);
+  return `<div class="card" style="margin-bottom:14px"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${titulo}</h3><span class="muted" style="font-size:12px">${nota}</span></div>
+   <div class="scroll-x" style="margin-top:10px"><table style="min-width:640px"><thead><tr><th>Origem</th><th class="num">Ganhos</th><th class="num">Faturamento</th><th class="num">% do faturamento</th><th class="num">Ticket médio</th></tr></thead><tbody>
+   ${lin.map(r=>{const p=tot?r.f/tot*100:0;return `<tr><td><b>${r.lb}</b><div class="muted" style="font-size:12px">${r.ds}</div></td><td class="num">${r.n}</td><td class="num"><b>${brl(r.f)}</b></td><td class="num"><div class="row" style="justify-content:flex-end;gap:8px"><div class="bar" style="width:70px;margin:0"><i style="width:${Math.round(p)}%;background:${r.cor}"></i></div>${Math.round(p)}%</div></td><td class="num">${r.n?brl(r.f/r.n):'-'}</td></tr>`;}).join('')||'<tr><td colspan="5" class="empty">Nenhum ganho no período.</td></tr>'}
+   <tr style="border-top:2px solid #111;font-weight:800"><td>Total de ganhos</td><td class="num">${gs.length}</td><td class="num">${brl(tot)}</td><td class="num">100%</td><td class="num">${gs.length?brl(tot/gs.length):'-'}</td></tr>
+   </tbody></table></div>
+   ${lin.some(r=>r.k==='triagem')?'<div class="muted" style="font-size:12px;margin-top:6px"><b>Chegou sem código</b> não entra no ROAS. Se o lead veio de anúncio, abra a ficha e coloque a campanha certa: ele passa para Tráfego pago.</div>':''}</div>`;
+}
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function periodo(){
   const v=$('pn-per').value, n=new Date(); let ini, fim=new Date(n.getFullYear(),n.getMonth(),n.getDate()+1);
@@ -851,6 +889,7 @@ function periodo(){
   else if(v==='ontem'){ini=new Date(n.getFullYear(),n.getMonth(),n.getDate()-1);fim=new Date(n.getFullYear(),n.getMonth(),n.getDate());}
   else if(v==='mes')ini=new Date(n.getFullYear(),n.getMonth(),1);
   else if(v==='mesant'){ini=new Date(n.getFullYear(),n.getMonth()-1,1);fim=new Date(n.getFullYear(),n.getMonth(),1);}
+  else if(v==='tudo'){ini=new Date(2020,0,1);}
   else{ini=new Date(n.getFullYear(),n.getMonth(),n.getDate()-Number(v)+1);}
   return [ini,fim];
 }
@@ -914,15 +953,18 @@ function renderPainel(){
   const fora=LEADS.filter(l=>inP(l.criado_em));
   const recP=fora.filter(l=>l.recorrente), recG=LEADS.filter(l=>l.recorrente&&l.etapa==='ganho'&&inP(l.ganho_em)), recFat=recG.reduce((s,l)=>s+Number(l.os_valor||0),0);
   const recAg=LEADS.filter(l=>l.recorrente&&l.agendado_para&&inP(l.agendado_para)), recCompareceu=recAg.filter(l=>l.etapa==='ganho'||l.os_numero).length;
+  const todosG=LEADS.filter(l=>l.etapa==='ganho'&&inP(l.ganho_em)), fatTodos=todosG.reduce((s,l)=>s+Number(l.os_valor||0),0);
   $('painel').innerHTML=`${temCusto?'':'<div class="alerta" style="background:#fff7eb;border-color:#f0d29a;color:#6b4a00">O custo do Google e do Meta ainda não está conectado. Leads, ganhos e faturamento já funcionam; investimento, CPL, CAC e ROAS aparecem quando a conexão for feita.</div>'}
   <div class="mets pn">
     <div class="met"><div class="l">Investido</div><div class="v">${temCusto?brl(gasto):'-'}</div><div class="s">Google + Meta</div></div>
     <div class="met"><div class="l">Leads de tráfego</div><div class="v">${leadsP.length}</div><div class="s">só com código de campanha</div></div>
     <div class="met"><div class="l">Custo por lead (CPL)</div><div class="v">${temCusto&&leadsP.length?brl(gasto/leadsP.length):'-'}</div><div class="s">investido ÷ leads</div></div>
     <div class="met"><div class="l">Clientes ganhos</div><div class="v">${ganhosP.length}</div><div class="s">CAC ${temCusto&&ganhosP.length?brl(gasto/ganhosP.length):'-'}</div></div>
-    <div class="met dark"><div class="l">Faturamento gerado</div><div class="v">${brl(fat)}</div><div class="s">OS faturadas no Oficina Inteligente</div></div>
+    <div class="met dark"><div class="l">Faturamento do tráfego</div><div class="v">${brl(fat)}</div><div class="s">OS de leads com código de campanha</div></div>
     <div class="met red"><div class="l">ROAS real</div><div class="v">${temCusto&&gasto?roas.toFixed(1).replace('.',',')+'x':'-'}</div><div class="s">cada R$1 investido voltou em OS</div></div>
+    <div class="met"><div class="l">Faturamento total do CRM</div><div class="v">${brl(fatTodos)}</div><div class="s">${todosG.length} ganhos de todas as origens</div></div>
   </div>
+  ${resultadoOrigem(todosG,'Resultado do período por origem','fecha com a tela Ganhos no mesmo período'+(canal?' · o filtro de canal não se aplica aqui':''))}
   ${diaADia(ini,fim,canal,camps)}
   <div class="card" style="margin-bottom:14px"><h3>Resultado por campanha</h3><div class="scroll-x"><table style="min-width:820px"><thead><tr><th>Campanha</th><th>Código</th><th class="num">Investido</th><th class="num">Leads</th><th class="num">CPL</th><th class="num">Ganhos</th><th class="num">Faturamento</th><th class="num">ROAS</th></tr></thead><tbody>
   ${rows.map(r=>{const ro=r.gasto?r.fat/r.gasto:0;return `<tr><td><span class="badge ${r.c.canal==='google'?'b-google':r.c.canal==='meta'?'b-meta':'b-gray'}">${r.c.canal==='google'?'Google':r.c.canal==='meta'?'Meta':'Outro'}</span> <b>${esc(r.c.nome)}</b></td><td><b>${esc(r.c.codigo)}</b></td><td class="num">${temCusto?brl(r.gasto):'-'}</td><td class="num">${r.leads}</td><td class="num">${temCusto&&r.leads?brl(r.gasto/r.leads):'-'}</td><td class="num">${r.ganhos}</td><td class="num">${brl(r.fat)}</td><td class="num" style="font-weight:800;color:${ro>=3?'#16a34a':ro>0?'#b45309':'#cc0000'}">${temCusto&&r.gasto?ro.toFixed(1).replace('.',',')+'x':'-'}</td></tr>`;}).join('')||'<tr><td colspan="8" class="empty">Cadastre as campanhas em Configurações.</td></tr>'}
