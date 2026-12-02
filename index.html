@@ -876,7 +876,7 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0}
     </nav>
     <div class="sb-user">
         <div class="sb-av" id="sb-av">·</div>
-        <div class="sb-who"><div id="user-info"></div><div id="app-versao">versão 2026-11-25 · menu novo</div></div>
+        <div class="sb-who"><div id="user-info"></div><div id="app-versao">versão 2026-12-02 · carga estável</div></div>
         <button class="sb-ic" onclick="abrirTrocarSenha()" title="Trocar senha" aria-label="Trocar senha"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg></button>
         <button class="sb-ic" onclick="logout()" title="Sair" aria-label="Sair"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg></button>
     </div>
@@ -1687,7 +1687,7 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0}
 <!-- ── RH · PESSOAS (só gestor; dados protegidos por RLS no banco) ── -->
 <div id="pg-rh" class="page">
     <div class="ph"><div><div class="ptitle">RH — Gestão de Pessoas</div><div class="psub">funcionários, vales e adiantamentos, férias, folgas, 13º, comissões e notas fiscais · acesso restrito</div></div></div>
-    <iframe id="rh-frame" data-src="rh.html?v=20261103" title="Módulo RH" style="width:100%;height:calc(100vh - 150px);min-height:640px;border:1px solid var(--border);border-radius:12px;background:#fff"></iframe>
+    <iframe id="rh-frame" data-src="rh.html?v=20261201" title="Módulo RH" style="width:100%;height:calc(100vh - 150px);min-height:640px;border:1px solid var(--border);border-radius:12px;background:#fff"></iframe>
 </div>
 
 <!-- ── FERRAMENTAS · ORÇAMENTO ── -->
@@ -2495,7 +2495,21 @@ async function removeOrc(id) {
 }
 
 let _lastLoad = 0;
-async function carregarDados() {
+// 02/12/2026 · UMA CARGA POR VEZ. Se já tem carga rodando e chega outro pedido, não abre outra
+// consulta em paralelo: marca "pendente" e roda UMA vez mais quando a atual terminar.
+let _cargaEmCurso = null, _cargaPendente = false;
+function carregarDados() {
+    if (_cargaEmCurso) { _cargaPendente = true; return _cargaEmCurso; }
+    _cargaEmCurso = (async () => {
+        let ok = false;
+        try { ok = await _carregarDadosBanco(); }
+        finally { _cargaEmCurso = null; }
+        if (_cargaPendente) { _cargaPendente = false; return carregarDados(); }
+        return ok;
+    })();
+    return _cargaEmCurso;
+}
+async function _carregarDadosBanco() {
     // Paginação: o Supabase devolve no máximo 1000 linhas por consulta.
     // Sem isso, ao passar de 1000 orçamentos, os mais antigos sumiriam da tela.
     let all = [], from = 0; const PAGE = 1000;
@@ -2508,8 +2522,9 @@ async function carregarDados() {
             .range(from, from + PAGE - 1);
         if (error) {
             console.error('Erro ao carregar:', error);
-            toast('⚠ Erro de conexão com o banco.');
-            return;
+            // só avisa se a tela está vazia; com dados na tela, a próxima carga resolve sozinha
+            if (!db.orcs || !db.orcs.length) toast('⚠ Erro de conexão com o banco.');
+            return false;
         }
         all = all.concat(data || []);
         if (!data || data.length < PAGE) break;
@@ -2519,6 +2534,18 @@ async function carregarDados() {
     db.orcs = all.map(dbToJs);
     salvarBackupLocal(db.orcs);
     renderPaginaAtiva();
+    return true;
+}
+
+// 02/12/2026 · FIM DO "EFEITO MANADA". Antes, cada alteração em orçamento fazia TODAS as telas abertas
+// recarregarem a lista inteira no mesmo segundo, e o banco travava (consultas de 10 a 35s, aviso
+// "Não consegui carregar os orçamentos"). Agora: espera a rajada de mudanças acabar (2,5s), cada tela
+// soma um atraso aleatório de até 4s (não batem juntas) e tela minimizada não consulta: recarrega ao voltar.
+let _rtTimer = null, _rtSujo = false;
+function carregarDadosAgendado() {
+    if (document.hidden) { _rtSujo = true; return; }
+    clearTimeout(_rtTimer);
+    _rtTimer = setTimeout(() => { _rtTimer = null; _rtSujo = false; carregarDados(); }, 2500 + Math.random() * 4000);
 }
 
 // ── PROTEÇÃO CONTRA "CLIQUEI NO X, ABRIU O Y" ──
@@ -2553,17 +2580,29 @@ function renderPaginaAtiva() {
 
 async function initSupabase() {
     const loading = document.getElementById('loading-overlay');
+    // 02/12/2026 · Abre na hora com a última cópia salva neste navegador e atualiza pelo banco por trás.
+    // Se o banco demorar, tenta de novo sozinho (até 3 vezes) em vez de pedir para recarregar a página.
+    let temCopia = false;
     try {
-        await Promise.race([
-            carregarDados(),
-            new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))
-        ]);
-    } catch (e) {
-        console.error('Falha/timeout ao carregar dados:', e);
-        toast('⚠ Não consegui carregar os orçamentos. Recarregue a página.');
-    } finally {
+        const bk = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null');
+        if (bk && Array.isArray(bk.orcs) && bk.orcs.length && (!db.orcs || !db.orcs.length)) {
+            db.orcs = bk.orcs; temCopia = true; renderPaginaAtiva();
+            if (loading) loading.style.display = 'none';
+        }
+    } catch (e) {}
+    let ok = false;
+    for (let t = 1; t <= 3 && !ok; t++) {
+        try {
+            ok = await Promise.race([
+                carregarDados(),
+                new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 20000))
+            ]);
+        } catch (e) { console.warn('Carga dos orçamentos, tentativa ' + t + ':', e && e.message); }
         if (loading) loading.style.display = 'none';
+        if (!ok && t < 3) await new Promise(r => setTimeout(r, 3000 * t));
     }
+    if (!ok) toast(temCopia ? '⚠ Banco lento: mostrando a última cópia salva. Atualiza sozinho assim que normalizar.'
+                            : '⚠ Não consegui carregar os orçamentos. Recarregue a página.');
 
     // Real-time: qualquer mudança no banco atualiza todos os dispositivos
     conectarRealtime();
@@ -2578,7 +2617,7 @@ function conectarRealtime() {
         if (rtChannel) { const old = rtChannel; rtChannel = null; try { supa.removeChannel(old); } catch (e) {} }
         const ch = supa.channel('orcamentos-rt-' + Date.now())
             .on('postgres_changes', { event: '*', schema: 'public', table: 'orcamentos' }, () => {
-                carregarDados();
+                carregarDadosAgendado();
             })
             .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'aceites_orcamento' }, (payload) => {
                 // cliente autorizou pelo link: avisa a equipe na hora
@@ -2586,7 +2625,7 @@ function conectarRealtime() {
                     const n = payload.new || {};
                     if (n.status === 'autorizado') {
                         toast('✍️ Orçamento Nº ' + (n.orcamento_num||'') + ' foi ASSINADO e AUTORIZADO pelo cliente ' + (n.aceito_nome||'') + '!');
-                        carregarDados();
+                        carregarDadosAgendado();
                         const oAberto = db.orcs.find(x => x.id == cur);
                         if (oAberto && oAberto.id === n.orcamento_id) renderAceiteInfo(oAberto);
                     }
@@ -2605,7 +2644,7 @@ function conectarRealtime() {
 // Ao voltar para a aba/janela, recarrega os dados se estiverem velhos (>15s).
 // Garante que "sair da página e voltar" sempre mostra o que está no banco.
 function refreshSeVelho() {
-    if (typeof appIniciado !== 'undefined' && appIniciado && !document.hidden && Date.now() - _lastLoad > 15000) carregarDados();
+    if (typeof appIniciado !== 'undefined' && appIniciado && !document.hidden && (_rtSujo || Date.now() - _lastLoad > 15000)) { _rtSujo = false; carregarDados(); }
 }
 document.addEventListener('visibilitychange', refreshSeVelho);
 window.addEventListener('focus', refreshSeVelho);

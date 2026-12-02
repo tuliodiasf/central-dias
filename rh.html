@@ -2275,6 +2275,11 @@ function relOpcoes(D){
    para classificar o que é retorno. A partir de set/2026 o % do placar do mês paga o próprio mês (antes: mês seguinte).
    Conferência: por dupla (empresa) e individual, por OS e placa, com o porquê do % (o que tinha que fazer, o que fez, o que penalizou). */
 const KIA_PCT=0.25;
+/* 01/12/2026 · decisão do Tulio: SERVIÇOS KIA passou a pagar 45% a partir de nov/2026 (até out/2026 = 25%, já pago e travado). Fica fora da régua. */
+const kiaPct=mes=>(mes>='2026-11'?0.45:KIA_PCT);
+/* 01/12/2026 · ACERTO DE SAÍDA NO MEIO DO MÊS. O técnico que saiu já recebeu na rescisão sobre uma base de MO (metade da dupla até a saída).
+   No mês da saída: quem fica recebe TODA a MO da empresa no mês MENOS a base já paga a quem saiu; quem saiu fica com 0 no fechamento. */
+const ACERTO_SAIDA={'2026-11':[{sai:'JUNIOR JOSE ALVES DA SILVA JUNIOR',fica:'DIOGO MAGNO SILVA',basePaga:9379.77,nf:4220.90,data:'18/11/2026'}]};
 const ehKia=it=>/KIA/i.test(it.grupo||'');
 const ehKiaSuspeito=it=>!ehKia(it)&&/\(KIA\)/i.test(it.item||'');
 /* 03/11/2026 · GRUPOS COM % PRÓPRIO (ex.: RETIFICA DISCO 30%): todo grupo cujo % no Oficina Inteligente for diferente de 45%
@@ -2362,7 +2367,7 @@ function montarMecanicos(mes,ant,placMes,placAnt,X,avisos,placDupla){ placDupla=
       if(pm&&!pm.parcial){pctA=+pm.pct_calculado||0.45;origem='placar de '+compLblS(mes)}
       else{pctA=pm?(+pm.pct_calculado||0.45):0.45;origem='placar de '+compLblS(mes)+' ainda PARCIAL';avisos.push('Placar de '+compLblS(mes)+' ainda aberto para '+nome+': % provisório até fechar o mês.')}
     }
-    const vNormal=Math.round(normal*pctA*100)/100, vKia=Math.round(kia*KIA_PCT*100)/100;
+    const pctKia=kiaPct(mes), vNormal=Math.round(normal*pctA*100)/100, vKia=Math.round(kia*pctKia*100)/100;
     // OS do mês (conferência por placa/OS)
     const porOS={};
     its.forEach(i=>{const k=i.os;(porOS[k]=porOS[k]||{os:i.os,data:i.data,placa:i.placa,veiculo:i.veiculo,cliente:i.cliente,normal:0,kia:0,fixo:0,itens:0,susp:false});
@@ -2372,7 +2377,7 @@ function montarMecanicos(mes,ant,placMes,placAnt,X,avisos,placDupla){ placDupla=
       return {...o,classe:e.classe||'',chk:!!e.tem_checklist,cko:!!e.tem_checkout,parceiros:[...new Set(parc)],
         retorno:X.ocs.some(c=>c.tipo==='retorno'&&c.mecanico===nome&&+c.os===+o.os)}}).sort((a,b)=>(a.data<b.data?-1:a.data>b.data?1:a.os-b.os));
     if(susp.length) avisos.push(nome+': '+susp.length+' item(ns) de garantia KIA (S18964) fora do grupo SERVIÇOS KIA, pagos na régua normal ('+fmt(susp.reduce((a,i)=>a+(+i.faturamento),0))+')'+(mes<='2026-10'?'. Decisão do Tulio: até out/2026 permanece a 45% na régua; a partir de nov/2026 o código deve estar no grupo SERVIÇOS KIA.':'. O código deveria estar no grupo SERVIÇOS KIA: corrigir o cadastro no Oficina Inteligente.'));
-    return {nome,dupla:(pm&&pm.dupla)||nome,mo,kia,normal,pctA,origem,vNormal,vKia,fx,fixo,vFixo,valor:Math.round((vNormal+vKia+vFixo)*100)/100,os:oss,susp,
+    return {nome,dupla:(pm&&pm.dupla)||nome,mo,kia,normal,pctA,pctKia,origem,vNormal,vKia,fx,fixo,vFixo,valor:Math.round((vNormal+vKia+vFixo)*100)/100,os:oss,susp,
       ptsMes:pm?+pm.pontos:0,pctMes:pm?+pm.pct_calculado:0,parcial:pm?!!pm.parcial:true,
       expAnt:explicaPlacar(pa,ant,X,nome),expMes:explicaPlacar(pm,mes,X,nome)};
   }).filter(m=>m.mo>0);
@@ -2388,13 +2393,22 @@ function montarMecanicos(mes,ant,placMes,placAnt,X,avisos,placDupla){ placDupla=
     else{pct=pd?+pd.pct_calculado:ms.reduce((a,m)=>a+m.pctA,0)/ms.length;avisos.push('Placar da empresa '+d+(pd?' ainda PARCIAL':' não encontrado')+': % provisório.');}
     const mo=ms.reduce((a,m)=>a+m.normal,0), kia=ms.reduce((a,m)=>a+m.kia,0);
     const fxE=somaFx(X.itens.filter(i=>ms.some(m=>m.nome===i.mecanico))), vF=fxE.reduce((a,x)=>a+x.v,0), fixoE=fxE.reduce((a,x)=>a+x.mo,0);
-    const vN=Math.round(mo*pct*100)/100, vK=Math.round(kia*KIA_PCT*100)/100, tot=Math.round((vN+vK+vF)*100);
+    const acs=(ACERTO_SAIDA[mes]||[]).filter(a=>ms.some(m=>m.nome===a.sai)&&ms.some(m=>m.nome===a.fica));
+    const basePaga=acs.reduce((a,x)=>a+x.basePaga,0);
+    const moBruto=mo, moAj=Math.round((mo-basePaga)*100)/100;
+    const vN=Math.round(moAj*pct*100)/100, vK=Math.round(kia*kiaPct(mes)*100)/100, tot=Math.round((vN+vK+vF)*100);
     const parte=Math.floor(tot/ms.length);
     const mp={};
     ms.forEach(m=>m.os.forEach(o=>{const k=o.os;const r=(mp[k]=mp[k]||{os:o.os,data:o.data,placa:o.placa,veiculo:o.veiculo,classe:o.classe,chk:false,cko:false,ret:[],susp:false,normal:0,kia:0,fixo:0,quem:[]});
       r.normal+=o.normal;r.kia+=o.kia;r.fixo+=o.fixo||0;r.quem.push({nome:m.nome,normal:o.normal,kia:o.kia,fixo:o.fixo||0});r.chk=r.chk||o.chk;r.cko=r.cko||o.cko;if(o.classe==='ELEGIVEL')r.classe='ELEGIVEL';if(o.retorno)r.ret.push(m.nome);if(o.susp)r.susp=true;}));
     const osDupla=Object.values(mp).sort((a,b)=>(a.data<b.data?-1:a.data>b.data?1:a.os-b.os));
-    const emp={dupla:d,pct,mo,kia,vN,vK,fx:fxE,fixo:fixoE,vF,tot:tot/100,n:ms.length,pd:pd||null,osDupla,membros:ms.map(m=>({nome:m.nome,pctA:m.pctA,normal:m.normal,kia:m.kia,valorInd:m.valor}))};
+    const emp={dupla:d,pct,mo:moAj,moBruto,basePaga,acertos:acs,pctKia:kiaPct(mes),kia,vN,vK,fx:fxE,fixo:fixoE,vF,tot:tot/100,n:ms.length,pd:pd||null,osDupla,membros:ms.map(m=>({nome:m.nome,pctA:m.pctA,normal:m.normal,kia:m.kia,valorInd:m.valor}))};
+    if(acs.length){
+      ms.forEach(m=>{m.valorInd=m.valor;m.emp=emp;const a=acs.find(x=>x.sai===m.nome);
+        if(a){m.valor=0;m.acertoTxt='acertado na rescisão em '+a.data+' (base '+fmt(a.basePaga)+', NF '+fmt(a.nf)+')';}
+        else{m.valor=tot/100;m.acertoTxt='MO da empresa '+fmt(moBruto)+' − base já paga a quem saiu '+fmt(basePaga)+' (fica com o restante)';}});
+      acs.forEach(a=>avisos.push(compLblS(mes)+': '+a.sai.split(' ')[0]+' saiu em '+a.data+' e já recebeu na rescisão (base '+fmt(a.basePaga)+', NF '+fmt(a.nf)+'). '+a.fica.split(' ')[0]+' recebe a MO da empresa no mês menos essa base. '+a.sai.split(' ')[0]+' = R$ 0,00 neste fechamento.'));
+    } else
     ms.forEach((m,i)=>{m.valorInd=m.valor;m.emp=emp;m.valor=(i===ms.length-1?tot-parte*(ms.length-1):parte)/100;});
   });
   out.sort((a,b)=>b.valor-a.valor||a.nome.localeCompare(b.nome));
@@ -2417,7 +2431,7 @@ function renderMecTela(D,mes){
   const rows=D.mecs.map((m,i)=>'<tr style="cursor:pointer" onclick="mecAberto[\''+m.nome+'\']=!mecAberto[\''+m.nome+'\'];renderCom()"><td><b>'+m.nome+'</b><div style="font-size:11px;color:var(--gray)">'+m.dupla+' · '+m.os.length+' OS</div></td>'
     +'<td>'+fmt(m.normal)+'</td><td>'+(m.kia?fmt(m.kia):'—')+'</td>'
     +'<td>'+(m.emp?'<span class="badge b-g">'+pctBR(m.emp.pct)+' empresa</span> <span style="font-size:11px;color:var(--gray)">individual '+pctBR(m.pctA)+'</span>':'<span class="badge '+(m.pctA>=0.45?'b-g':'b-y')+'">'+pctBR(m.pctA)+'</span> <span style="font-size:11px;color:var(--gray)">'+m.origem+'</span>')+'</td>'
-    +'<td style="text-align:right"><b>'+fmt(m.valor)+'</b><div style="font-size:10.5px;color:var(--gray)">'+(m.emp?'metade de '+fmt(m.emp.tot)+' (empresa)':fmt(m.vNormal)+(m.kia?' + KIA '+fmt(m.vKia):'')+(m.vFixo?' + % próprio '+fmt(m.vFixo):''))+'</div></td>'
+    +'<td style="text-align:right"><b>'+fmt(m.valor)+'</b><div style="font-size:10.5px;color:var(--gray)">'+(m.emp?(m.acertoTxt||('metade de '+fmt(m.emp.tot)+' (empresa)')):fmt(m.vNormal)+(m.kia?' + KIA '+fmt(m.vKia):'')+(m.vFixo?' + % próprio '+fmt(m.vFixo):''))+'</div></td>'
     +'<td style="font-size:11.5px">'+m.ptsMes.toFixed(1).replace('.',',')+' pts → <b>'+pctBR(m.pctMes)+'</b>'+(m.parcial?' (parcial)':'')+'</td></tr>'
     +(mecAberto[m.nome]?'<tr><td colspan="6" style="background:var(--gray-bg)">'
       +'<div style="font-weight:800;font-size:12px;margin-top:4px">POR QUE '+pctBR(m.pctA)+' EM '+compLbl(mes).toUpperCase()+' · placar de '+compLbl(mes)+'</div>'+blocoHtmlTela(m.expMes)
@@ -2429,9 +2443,9 @@ function renderMecTela(D,mes){
     +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><select id="mec-escopo" style="max-width:340px">'+opt+'</select>'
     +'<button class="btn bgreen" onclick="gerarRelMecanicos($(\'mec-escopo\').value)">🖨 Imprimir conferência e repasse</button>'
     +'<span style="font-size:11.5px;color:var(--gray)">Clique no nome para ver o porquê do %.</span></div>'
-    +'<div class="tw"><table><thead><tr><th>Técnico</th><th>MO na régua</th><th>MO KIA (25%)</th><th>% aplicado</th><th style="text-align:right">Repasse</th><th>Pontos do mês</th></tr></thead><tbody>'+rows
+    +'<div class="tw"><table><thead><tr><th>Técnico</th><th>MO na régua</th><th>MO KIA</th><th>% aplicado</th><th style="text-align:right">Repasse</th><th>Pontos do mês</th></tr></thead><tbody>'+rows
     +'<tr><td><b>TOTAL</b></td><td><b>'+fmt(tn)+'</b></td><td><b>'+fmt(tk)+'</b></td><td></td><td style="text-align:right"><b>'+fmt(tot)+'</b></td><td></td></tr></tbody></table></div>'
-    +'<p style="font-size:11.5px;color:var(--gray);margin-top:10px">Regra: dupla é empresa. MO dos dois × % do placar da empresa (aba Por dupla) + MO do grupo SERVIÇOS KIA × 25% (norma da montadora, fora da régua) + MO dos grupos com % próprio diferente de 45% (ex.: RETIFICA DISCO 30%) × % do grupo, fora da régua, dividido por 2. Vales descontados de cada um. Retorno conta só se lançado dentro do mês.</p></div>';
+    +'<p style="font-size:11.5px;color:var(--gray);margin-top:10px">Regra: dupla é empresa. MO dos dois × % do placar da empresa (aba Por dupla) + MO do grupo SERVIÇOS KIA × % da KIA (25% até out/2026, 45% desde nov/2026, fora da régua) + MO dos grupos com % próprio diferente de 45% (ex.: RETIFICA DISCO 30%) × % do grupo, fora da régua, dividido por 2. Vales descontados de cada um. Retorno conta só se lançado dentro do mês.</p></div>';
 }
 /* ---------- impressão ---------- */
 function paginasMecanico(m,K,mes){
@@ -2453,15 +2467,15 @@ function paginasMecanico(m,K,mes){
     +(m.emp?(()=>{const E=m.emp;
       return K.SEC(1,'Repasse de '+compLbl(mes)+' · empresa '+E.dupla)
       +'<table><tbody><tr><td>Mão de obra na régua da empresa</td><td class="n">'+fmt(E.mo)+'</td><td class="n">× '+pctBR(E.pct)+(E.pd?' ('+String(E.pd.pontos).replace('.',',')+' pts)':'')+'</td><td class="n">'+fmt(E.vN)+'</td></tr>'
-      +(E.kia?'<tr><td>Mão de obra SERVIÇOS KIA da empresa</td><td class="n">'+fmt(E.kia)+'</td><td class="n">× 25%</td><td class="n">'+fmt(E.vK)+'</td></tr>':'')
+      +(E.kia?'<tr><td>Mão de obra SERVIÇOS KIA da empresa</td><td class="n">'+fmt(E.kia)+'</td><td class="n">× '+pctBR(E.pctKia||0.25)+'</td><td class="n">'+fmt(E.vK)+'</td></tr>':'')
       +fxRows(E.fx)
       +'<tr class="z"><td colspan="3"><b>Repasse da empresa</b></td><td class="n"><b>'+fmt(E.tot)+'</b></td></tr>'
-      +'<tr><td colspan="3"><b>Sua parte (÷ '+E.n+')</b></td><td class="n"><b>'+fmt(m.valor)+'</b></td></tr></tbody></table>'
+      +(E.basePaga?'<tr><td colspan="4" style="font-size:11px">Base já paga na rescisão ('+E.acertos.map(a=>a.sai.split(' ')[0]+' em '+a.data).join(', ')+'): MO da empresa '+fmt(E.moBruto)+' − '+fmt(E.basePaga)+' = '+fmt(E.mo)+' na régua</td></tr>':'')+'<tr><td colspan="3"><b>'+(E.basePaga?(m.valor?'Sua parte (fica com o restante)':'Sua parte (já acertado na rescisão)'):'Sua parte (÷ '+E.n+')')+'</b></td><td class="n"><b>'+fmt(m.valor)+'</b></td></tr></tbody></table>'
       +'<div class="calc">Placar da empresa e conferência por OS na página da empresa.</div>';})()
     :K.SEC(1,'Repasse de '+compLbl(mes))
     +'<table><tbody><tr><td>Mão de obra na régua ('+m.os.length+' OS)</td><td class="n">'+fmt(m.normal)+'</td><td class="n">× '+pctBR(m.pctA)+'</td><td class="n"><b>'+fmt(m.vNormal)+'</b></td></tr>'
-    +'<tr><td>Mão de obra SERVIÇOS KIA (norma da montadora)</td><td class="n">'+fmt(m.kia)+'</td><td class="n">× 25%</td><td class="n"><b>'+fmt(m.vKia)+'</b></td></tr>'+fxRows(m.fx,true)+'</tbody></table>'
-    +'<div class="calc">O '+pctBR(m.pctA)+' vem do '+m.origem+'. Serviço do grupo KIA fica fora da régua e paga 25% sempre. Grupo com % próprio diferente de 45% (ex.: RETIFICA DISCO) também fica fora da régua e paga o % do grupo.</div>')
+    +'<tr><td>Mão de obra SERVIÇOS KIA (norma da montadora)</td><td class="n">'+fmt(m.kia)+'</td><td class="n">× '+pctBR(m.pctKia||0.25)+'</td><td class="n"><b>'+fmt(m.vKia)+'</b></td></tr>'+fxRows(m.fx,true)+'</tbody></table>'
+    +'<div class="calc">O '+pctBR(m.pctA)+' vem do '+m.origem+'. Serviço do grupo KIA fica fora da régua e paga '+pctBR(m.pctKia||0.25)+'. Grupo com % próprio diferente de 45% (ex.: RETIFICA DISCO) também fica fora da régua e paga o % do grupo.</div>')
     +K.TOT(m.emp?'Total do repasse (sua parte)':'Total do repasse',m.valor)
     +(m.emp?'':exp(m.expMes,'Por que '+pctBR(m.pctA)+' · placar de '+compLbl(mes),2))
     +(m.emp?'':K.SEC(3,'Conferência por OS · '+compLbl(mes))
@@ -2497,7 +2511,7 @@ function calcEmpresaHtml(E,ms,K){
       +'<tr class="z"><td colspan="2"><b>Total → faixa</b></td><td class="n"><b>'+p1(pd.pontos)+' → '+pctBR(E.pct)+'</b></td></tr></tbody></table>':'')
     +'<table style="margin-top:8px"><tbody>'
     +'<tr><td>Mão de obra na régua da empresa</td><td class="n">'+fmt(E.mo)+'</td><td class="n">× '+pctBR(E.pct)+'</td><td class="n">'+fmt(E.vN)+'</td></tr>'
-    +(E.kia?'<tr><td>Mão de obra SERVIÇOS KIA</td><td class="n">'+fmt(E.kia)+'</td><td class="n">× 25%</td><td class="n">'+fmt(E.vK)+'</td></tr>':'')
+    +(E.kia?'<tr><td>Mão de obra SERVIÇOS KIA</td><td class="n">'+fmt(E.kia)+'</td><td class="n">× '+pctBR(E.pctKia||0.25)+'</td><td class="n">'+fmt(E.vK)+'</td></tr>':'')
     +fxRows(E.fx)
     +'<tr class="z"><td colspan="3"><b>Repasse da empresa</b></td><td class="n"><b>'+fmt(E.tot)+'</b></td></tr>'
     +ms.map(m=>'<tr><td colspan="3">'+m.nome+' (÷ '+E.n+')</td><td class="n"><b>'+fmt(m.valor)+'</b></td></tr>').join('')
@@ -2519,7 +2533,7 @@ function paginaDupla(dupla,ms,K,mes){
     :K.SEC(1,'Resumo da dupla')
     +'<table class="sm"><thead><tr><th>Mecânico</th><th class="n">OS</th><th class="n">MO régua</th><th class="n">%</th><th class="n">MO KIA</th><th class="n">Repasse</th><th class="n">Pontos → %</th></tr></thead><tbody>'+res
     +'<tr class="z"><td colspan="5"><b>Total da empresa</b></td><td class="n"><b>'+fmt(tot)+'</b></td><td></td></tr></tbody></table>'
-    +(E?'<div class="why" style="margin-top:6px">Regra da empresa: mão de obra dos dois '+fmt(E.mo)+' × placar da empresa '+(E.pd?String(E.pd.pontos).replace('.',',')+' pts = ':'')+pctBR(E.pct)+' = '+fmt(E.vN)+(E.kia?' + KIA '+fmt(E.kia)+' × 25% = '+fmt(E.vK):'')+fxTxt(E.fx)+' → repasse da empresa '+fmt(E.tot)+', dividido por '+E.n+': <b>'+ms.map(m=>m.nome.split(' ')[0]+' '+fmt(m.valor)).join(' · ')+'</b>. Vales descontados de cada um.</div>':''))
+    +(E?'<div class="why" style="margin-top:6px">Regra da empresa: mão de obra dos dois '+fmt(E.mo)+' × placar da empresa '+(E.pd?String(E.pd.pontos).replace('.',',')+' pts = ':'')+pctBR(E.pct)+' = '+fmt(E.vN)+(E.kia?' + KIA '+fmt(E.kia)+' × '+pctBR(E.pctKia||0.25)+' = '+fmt(E.vK):'')+fxTxt(E.fx)+' → repasse da empresa '+fmt(E.tot)+(E.basePaga?' (MO da empresa '+fmt(E.moBruto)+' − base já paga na rescisão '+fmt(E.basePaga)+'): ':', dividido por '+E.n+': ')+'<b>'+ms.map(m=>m.nome.split(' ')[0]+' '+fmt(m.valor)).join(' · ')+'</b>. Vales descontados de cada um.</div>':''))
     +K.SEC(2,'Conferência por placa e OS · '+oss.length+' OS'+(juntas?' ('+juntas+' feita(s) pelos dois)':''))
     +(E&&E.osDupla?tabelaOsDupla(E.osDupla,K,null):
       ('<table class="sm"><thead><tr><th>Data</th><th>OS</th><th>Placa</th><th>Veículo</th><th>Quem</th><th class="n">MO régua</th><th class="n">MO KIA</th><th class="c">Chk</th><th class="c">Cko</th><th>Obs</th></tr></thead><tbody>'
