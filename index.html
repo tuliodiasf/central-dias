@@ -876,7 +876,7 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0}
     </nav>
     <div class="sb-user">
         <div class="sb-av" id="sb-av">·</div>
-        <div class="sb-who"><div id="user-info"></div><div id="app-versao">versão 2026-12-02 · carga estável</div></div>
+        <div class="sb-who"><div id="user-info"></div><div id="app-versao">versão 2026-12-03 · relatório com valores</div></div>
         <button class="sb-ic" onclick="abrirTrocarSenha()" title="Trocar senha" aria-label="Trocar senha"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg></button>
         <button class="sb-ic" onclick="logout()" title="Sair" aria-label="Sair"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg></button>
     </div>
@@ -1693,7 +1693,7 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0}
 <!-- ── FERRAMENTAS · ORÇAMENTO ── -->
 <div id="pg-ferr-orcamento" class="page">
     <div class="ph"><div><div class="ptitle">Novo Orçamento</div><div class="psub">monte o orçamento no padrão Dias e gere o PDF pro cliente</div></div></div>
-    <iframe src="gerador_orcamento_dias.html?v=20261126k" title="Orçamento Dias" style="width:100%;height:calc(100vh - 150px);min-height:640px;border:1px solid var(--border);border-radius:12px;background:#fff"></iframe>
+    <iframe src="gerador_orcamento_dias.html?v=20261203" title="Orçamento Dias" style="width:100%;height:calc(100vh - 150px);min-height:640px;border:1px solid var(--border);border-radius:12px;background:#fff"></iframe>
 </div>
 
 </main>
@@ -4638,7 +4638,7 @@ async function voltarDoGerador(id){
     if(id && db.orcs.find(function(x){ return x.id==id; })){ abrirModal(id); }
     else if(id){ toast('Orçamento não encontrado na lista (pode ter sido excluído).'); }
 }
-var GERADOR_SRC='gerador_orcamento_dias.html?v=20261126k';
+var GERADOR_SRC='gerador_orcamento_dias.html?v=20261203';
 // Vigia da PRIMEIRA carga: se o iframe estático não carregou (tela cinza quebrada do print),
 // ou se o navegador está com uma versão antiga do gerador em cache (sem a ponte), recarrega.
 setTimeout(function(){ if(!__gerPronto) recarregarGerador(''); }, 10000);

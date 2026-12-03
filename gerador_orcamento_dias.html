@@ -962,7 +962,7 @@ async function ehGestor(){
 }
 function relatorioServico(){
   var esc=function(s){ return String(s==null?'':s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c];}); };
-  function coleta(id){ var out=[]; document.querySelectorAll('#'+id+' tr').forEach(function(tr){ if(tr.classList.contains('reprov')) return; var d=(tr.querySelector('.it').value||'').trim(); var q=parseFloat(tr.querySelector('.qtd').value)||0; if(d) out.push({d:d,q:q}); }); return out; }
+  function coleta(id){ var out=[]; document.querySelectorAll('#'+id+' tr').forEach(function(tr){ if(tr.classList.contains('reprov')) return; var d=(tr.querySelector('.it').value||'').trim(); var q=parseFloat(tr.querySelector('.qtd').value)||0; var vu=parseFloat((tr.querySelector('.val')||{}).value)||0; if(d) out.push({d:d,q:q,t:q*vu}); }); return out; }
   var serv=coleta('servicos'), prod=coleta('produtos');
   if(!serv.length && !prod.length){ alert('Lance ao menos um item para gerar o relatório do mecânico.'); return; }
   var num=document.getElementById('o-num').value||'';
@@ -973,7 +973,16 @@ function relatorioServico(){
   var mec=(document.getElementById('o-mec')?document.getElementById('o-mec').value:'')||'';
   var pe=document.getElementById('o-prev-entrega'); var peVal=pe?pe.value:''; var peBR='';
   if(peVal){ var d=new Date(peVal); if(!isNaN(d)) peBR=d.toLocaleDateString('pt-BR')+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); }
-  var linhas=function(arr){ return arr.length?arr.map(function(it){ return '<tr><td>'+esc(it.d)+'</td><td class="q">'+(it.q||1)+'</td><td class="c"></td></tr>'; }).join(''):'<tr><td colspan="3" class="vazio">— sem itens —</td></tr>'; };
+  var somaA=function(a){ return a.reduce(function(x,it){ return x+(it.t||0); },0); };
+  var totServ=somaA(serv), totProd=somaA(prod), totGeral=totServ+totProd;
+  var descRel=parseFloat((document.getElementById('o-desc')||{}).value)||0; if(descRel>totGeral) descRel=totGeral; if(descRel<0) descRel=0;
+  var totFinal=totGeral-descRel;
+  var condEl=document.getElementById('o-cond'); var condTxt=condEl&&condEl.selectedIndex>=0?condEl.options[condEl.selectedIndex].text:'';
+  if(condEl&&condEl.value==='credito'){ var vz=document.getElementById('o-vezes'); if(vz&&vz.value) condTxt+=' em '+vz.value+'x'; }
+  var obsTxt=((document.getElementById('c-obs')||{}).value||'').trim();
+  var osTxt=((document.getElementById('o-os')||{}).value||'').trim();
+  var linhas=function(arr){ return arr.length?arr.map(function(it){ var q=it.q||1; var un=(it.t||0)/q; return '<tr><td>'+esc(it.d)+'</td><td class="q">'+q+'</td><td class="v">'+brl(un)+'</td><td class="v">'+brl(it.t||0)+'</td><td class="c"></td></tr>'; }).join(''):'<tr><td colspan="5" class="vazio">— sem itens —</td></tr>'; };
+  var rodape=function(lb,v){ return '<tr class="sub"><td colspan="3" class="lbsub">'+lb+'</td><td class="v">'+brl(v)+'</td><td class="c"></td></tr>'; };
   var base=location.href.replace(/[^/]*$/,'');
   var html='<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Relatório de Serviço Nº '+esc(num)+'</title>'
     +'<style>@page{size:A4;margin:9mm}'
@@ -987,6 +996,13 @@ function relatorioServico(){
     +'table{width:100%;border-collapse:collapse;font-size:11.5px}th,td{text-align:left;padding:5px 8px;border-bottom:1px solid #e5e5e5}'
     +'th{background:#f4f4f4;font-size:10px;text-transform:uppercase;letter-spacing:.4px;color:#444}'
     +'th.q,td.q{width:52px;text-align:center}th.c,td.c{width:58px;text-align:center}td.c{border-left:1px solid #e5e5e5}'
+    +'th.v,td.v{width:86px;text-align:right;white-space:nowrap}'
+    +'tr.sub td{background:#fafafa;font-weight:800;border-bottom:0}tr.sub .lbsub{text-align:right;text-transform:uppercase;font-size:9.5px;letter-spacing:.4px;color:#555}'
+    +'.totgeral{margin-top:12px;display:flex;justify-content:flex-end;align-items:baseline;gap:10px;border-top:2px solid #C8102E;padding-top:7px}'
+    +'.totgeral .lb{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:#555}.totgeral .vl{font-size:15px;font-weight:900;color:#111}'
+    +'.res{margin-top:12px;margin-left:auto;width:300px;font-size:12px;border-top:2px solid #C8102E;padding-top:6px}.res .rl{display:flex;justify-content:space-between;padding:3px 0}.res .desc span:last-child{color:#C8102E;font-weight:700}.res .tot{border-top:1.5px solid #333;margin-top:4px;padding-top:6px;font-size:15px;font-weight:900}'
+    +'.pg{margin-top:9px;font-size:11.5px;color:#444;text-align:right}'
+    +'.obs{margin-top:11px;font-size:11px;background:#fafafa;border:1px solid #eee;border-radius:6px;padding:8px 10px;white-space:pre-wrap}'
     +'.vazio{color:#999;font-style:italic}'
     +'.ass{margin-top:28px;display:flex;gap:40px}.ass .col{flex:1;text-align:center;border-top:1px solid #999;padding-top:5px;font-size:11px;color:#555}'
     +'.rod{margin-top:16px;font-size:9.5px;color:#999;text-align:center}'
@@ -1000,13 +1016,18 @@ function relatorioServico(){
     +'<div><div class="l">Placa</div><b>'+esc(placa||'—')+'</b></div>'
     +'<div><div class="l">Veículo</div><b>'+esc(veic||'—')+'</b></div>'
     +'<div><div class="l">Técnico responsável</div><b>'+esc(mec||'—')+'</b></div>'
-    +'<div><div class="l">O.S. Oficina Inteligente</div><b>—</b></div>'
+    +'<div><div class="l">O.S. Oficina Inteligente</div><b>'+esc(osTxt||'—')+'</b></div>'
     +(peBR?'<div><div class="l">Previsão de Entrega</div><b>'+esc(peBR)+'</b></div>':'')
     +'</div>'
-    +'<h2>Serviços a executar</h2><table><thead><tr><th>Descrição</th><th class="q">Qtd</th><th class="c">OK</th></tr></thead><tbody>'+linhas(serv)+'</tbody></table>'
-    +'<h2>Peças a aplicar</h2><table><thead><tr><th>Descrição</th><th class="q">Qtd</th><th class="c">OK</th></tr></thead><tbody>'+linhas(prod)+'</tbody></table>'
+    +'<h2>Serviços a executar</h2><table><thead><tr><th>Descrição</th><th class="q">Qtd</th><th class="v">Valor un.</th><th class="v">Total</th><th class="c">OK</th></tr></thead><tbody>'+linhas(serv)+(serv.length?rodape('Total serviços',totServ):'')+'</tbody></table>'
+    +'<h2>Peças a aplicar</h2><table><thead><tr><th>Descrição</th><th class="q">Qtd</th><th class="v">Valor un.</th><th class="v">Total</th><th class="c">OK</th></tr></thead><tbody>'+linhas(prod)+(prod.length?rodape('Total peças',totProd):'')+'</tbody></table>'
+    +(descRel>0
+      ? '<div class="res"><div class="rl"><span>Subtotal</span><span>'+brl(totGeral)+'</span></div><div class="rl desc"><span>Desconto</span><span>- '+brl(descRel)+'</span></div><div class="rl tot"><span>Total do orçamento</span><span>'+brl(totFinal)+'</span></div></div>'
+      : '<div class="totgeral"><span class="lb">Total geral</span><span class="vl">'+brl(totGeral)+'</span></div>')
+    +(condTxt?'<div class="pg">Condição de pagamento: '+esc(condTxt)+'</div>':'')
+    +(obsTxt?'<div class="obs"><b>Observações:</b> '+esc(obsTxt)+'</div>':'')
     +'<div class="ass"><div class="col">Mecânico</div><div class="col">Conferência / Qualidade</div></div>'
-    +'<div class="rod">Documento interno · sem valores · Central Dias</div>'
+    +'<div class="rod">Documento interno · uso exclusivo da oficina · gerado pela Central Dias</div>'
     +'<script>window.onload=function(){setTimeout(function(){window.print();},250);};<\/script>'
     +'</body></html>';
   var w=window.open('','_blank'); if(!w){ alert('Permita pop-ups para gerar o relatório.'); return; }
