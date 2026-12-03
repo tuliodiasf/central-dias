@@ -1818,7 +1818,7 @@ const USUARIOS = {
     'fiscal@diascentroautomotivo.com.br':   'LISANDRA CAROLINE DA SILVA',
     'vendas01@diascentroautomotivo.com.br': 'CAIO FILIPE VILELA SILVA',
     'vendas02@diascentroautomotivo.com.br': 'MATHEUS SILVERIO DE SOUZA',
-    'vendas03@diascentroautomotivo.com.br': 'RAPHAEL SOUSA RODRIGUES',
+    'vendas03@diascentroautomotivo.com.br': 'JOSE CARDOSO VIEIRA NETO', // 03/12/2026: usuário de vendedor do José Neto (era do Raphael)
     'joseneto@diascentroautomotivo.com.br': 'JOSE CARDOSO VIEIRA NETO',
     'oficina@diascentroautomotivo.com.br':  'DENIS CECICILIO',
     'compras@diascentroautomotivo.com.br':  'BRUNO LEANDRO SILVA COSTA',
@@ -3212,10 +3212,10 @@ async function renderComissoes(){
     var cards;
     var temRaphael = meta('raphael','faturamento')>0; // sem meta = fora da corrida (16/11/2026)
     var notaRaphael = (!temRaphael && real('raphael','faturamento')>0)?'<div class="ind-aviso"><b>Observação:</b> o Raphael está fora da corrida (desligado em nov/2026). A meta que ele não fez foi dividida entre Caio e Matheus.</div>':'';
-    if(ehGestor){ cards=cardVend('Matheus','mateus',1785)+cardVend('Caio','caio',2000)+(temRaphael?cardVend('Raphael','raphael',1700):'')+cardSamile(); }
+    if(ehGestor){ cards=cardVend('Matheus','mateus',1785)+cardVend('Caio','caio',2000)+(temRaphael?cardVend('Raphael','raphael',1700):'')+(meta('jose','faturamento')>0?cardVend('José Neto','jose',2000):'')+cardSamile(); }
     else if(pri.indexOf('CAIO')>=0){ cards=cardVend('Caio','caio',2000); }
     else if(pri.indexOf('RAPHAEL')>=0){ cards=cardVend('Raphael','raphael',1700); }
-    else if(pri.indexOf('JOSE')>=0){ cards='<div class="empty"><p>Seu painel de ganhos como vendedor aparece aqui assim que a sua remuneração de vendedor for cadastrada. Acompanhe sua corrida na tela Resultados.</p></div>'; } // 03/12/2026: remuneração de vendedor do José ainda não definida
+    else if(pri.indexOf('JOSE')>=0){ cards=cardVend('José Neto','jose',2000); } // 03/12/2026: remuneração de vendedor igual à do Caio
     else if(pri.indexOf('MATHEUS')>=0){ cards=cardVend('Matheus','mateus',1785); }
     else if(pri.indexOf('SAMIL')>=0){ cards=cardSamile(); }
     else { cards='<div class="empty"><p>Seu indicador aparece aqui quando seu usuário estiver vinculado a um vendedor.</p></div>'; }

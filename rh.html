@@ -1943,6 +1943,19 @@ async function apurar(mes){
       }
       return v;
     })()]:[]),
+    ...(mes>='2026-12'?[(function(){
+      // 03/12/2026 (Túlio): José Neto saiu da gerência e virou vendedor. Remuneração igual à do Caio:
+      // mesmas faixas, bônus e escada, e o mesmo fixo do Caio no cadastro do RH. Segue PJ, então o fixo vai na nota.
+      const tkJ=R('jose','carros')>0?R('jose','faturamento')/R('jose','carros'):0;
+      const fC=FUNCS.find(f=>f.nome===NOMES_COM.caio)||{fixo:1700};
+      const v=vend('jose',NOMES_COM.jose,[0.01,0.0115,0.013],[200,400,600],[
+        {lbl:'Ticket médio',real:tkJ,meta:M('jose','ticket'),premio:300,fmt:'money'},
+        {lbl:'Óleo (L)',real:R('jose','oleo'),meta:M('jose','oleo'),premio:250,fmt:'num'},
+        {lbl:'Margem (%)',real:R('jose','margem'),meta:M('jose','margem'),premio:250,fmt:'num'},
+        {lbl:'Google (qtd)',real:R('jose','google'),meta:M('jose','google'),premio:150,fmt:'num'}],'Seu faturamento');
+      v.pj=true; v.fixo=Number(fC.fixo)||1700;
+      return v;
+    })()]:[]),
     vend('samile',NOMES_COM.samile,[0.007,0.0085,0.0095],[120,240,360],[
       {lbl:'Carros agendados',real:R('samile','agendamento_os'),meta:M('samile','agendamento_os'),premio:500,fmt:'num'}],'Faturamento agendado')
   ];
@@ -1966,8 +1979,9 @@ async function apurar(mes){
   const jPts=jItens.reduce((a,i)=>a+i.pts,0);
   const jPct=jPts>=126?0.019:jPts>=116?0.018:jPts>=108?0.017:jPts>=101?0.016:jPts>=91?0.015:0.013;
   const fJose=FUNCS.find(f=>f.nome===NOMES_COM.jose)||{fixo:3000};
-  const jose={nome:NOMES_COM.jose,itens:jItens,pts:jPts,pct:jPct,base:ofFat,com:ofFat*jPct,fixo:Number(fJose.fixo)||3000};
-  jose.total=jose.com+jose.fixo;
+  // José foi gerente até nov/2026; a partir de dez/2026 entra como vendedor (lista vends)
+  const jose=mes<'2026-12'?{nome:NOMES_COM.jose,itens:jItens,pts:jPts,pct:jPct,base:ofFat,com:ofFat*jPct,fixo:Number(fJose.fixo)||3000}:null;
+  if(jose) jose.total=jose.com+jose.fixo;
 
   const fDenis=FUNCS.find(f=>f.nome===NOMES_COM.denis)||{fixo:3000};
   const denis={nome:NOMES_COM.denis,base:ofFat,pct:0.01,com:ofFat*0.01,fixo:Number(fDenis.fixo)||3000};
@@ -1987,9 +2001,9 @@ async function apurar(mes){
 /* conferência por pessoa (01/10/2026): cada linha do fechamento pode ser conferida sozinha; "todos" confere de uma vez */
 function pessoasFech(D){
   const p=[];
-  D.vends.forEach(v=>p.push({nome:v.nome,regime:'CLT',fixo:0,com:v.total,tipo:'com',dados:v,total:v.total}));
+  D.vends.forEach(v=>p.push(v.pj?{nome:v.nome,regime:'PJ',fixo:v.fixo,com:v.total,tipo:'com',dados:v,total:v.total+v.fixo}:{nome:v.nome,regime:'CLT',fixo:0,com:v.total,tipo:'com',dados:v,total:v.total}));
   p.push({nome:D.bruno.nome,regime:'CLT',fixo:0,com:D.bruno.total,tipo:'com',dados:D.bruno,total:D.bruno.total});
-  p.push({nome:D.jose.nome,regime:'PJ',fixo:D.jose.fixo,com:D.jose.com,tipo:'com',dados:D.jose,total:D.jose.total});
+  if(D.jose) p.push({nome:D.jose.nome,regime:'PJ',fixo:D.jose.fixo,com:D.jose.com,tipo:'com',dados:D.jose,total:D.jose.total});
   p.push({nome:D.denis.nome,regime:'PJ',fixo:D.denis.fixo,com:D.denis.com,tipo:'com',dados:D.denis,total:D.denis.total});
   D.mecs.forEach(m=>p.push({nome:m.nome,regime:'PJ',fixo:0,com:m.valor,tipo:'mec',dados:m,total:m.valor}));
   return p;
@@ -2039,10 +2053,10 @@ async function renderCom(){
         +'<tr><td>Faixa aplicada</td><td><b>'+pctBR(v.pct)+'</b> → comissão <b>'+fmt(v.com)+'</b></td></tr>'
         +'</tbody></table></div>'
         +'<div class="tw" style="margin-top:8px"><table><thead><tr><th>Bônus</th><th>Meta</th><th>Realizado</th><th>Bateu?</th></tr></thead><tbody>'+bl+'</tbody></table></div>'
-        +'<div style="margin-top:8px;font-size:12.5px">Escada (sequência anterior: '+v.seq+'): <b>'+fmt(v.esc)+'</b>'+(v.garantia?' · Complemento de garantia: <b>'+fmt(v.garantia)+'</b>':'')+' · <b>TOTAL '+fmt(v.total)+'</b></div></div>';
+        +'<div style="margin-top:8px;font-size:12.5px">Escada (sequência anterior: '+v.seq+'): <b>'+fmt(v.esc)+'</b>'+(v.garantia?' · Complemento de garantia: <b>'+fmt(v.garantia)+'</b>':'')+' · <b>TOTAL '+fmt(v.total)+'</b>'+(v.pj?' + fixo '+fmt(v.fixo)+' = <b>'+fmt(v.total+v.fixo)+'</b> (nota PJ)':'')+'</div></div>';
     }).join('');
-    const jl=D.jose.itens.map(i=>'<tr><td>'+i.lbl+'</td><td>'+(i.fmt==='money'?fmt(i.meta):i.meta)+'</td><td>'+(i.fmt==='money'?fmt(i.real):(Math.round(i.real*100)/100))+'</td><td style="text-align:right">'+i.pts.toFixed(2)+'</td></tr>').join('');
-    const joseCard='<div class="card" style="margin-bottom:14px"><div class="ctitle">'+D.jose.nome+' · GERENTE (pontuação, peso 0,65)</div>'
+    const jl=!D.jose?'':D.jose.itens.map(i=>'<tr><td>'+i.lbl+'</td><td>'+(i.fmt==='money'?fmt(i.meta):i.meta)+'</td><td>'+(i.fmt==='money'?fmt(i.real):(Math.round(i.real*100)/100))+'</td><td style="text-align:right">'+i.pts.toFixed(2)+'</td></tr>').join('');
+    const joseCard=!D.jose?'':'<div class="card" style="margin-bottom:14px"><div class="ctitle">'+D.jose.nome+' · GERENTE (pontuação, peso 0,65)</div>'
       +'<div class="tw"><table><thead><tr><th>Indicador</th><th>Meta</th><th>Realizado</th><th style="text-align:right">Pontos</th></tr></thead><tbody>'+jl
       +'<tr><td colspan="3"><b>PONTUAÇÃO TOTAL → faixa '+pctBR(D.jose.pct)+' × '+fmt(D.jose.base)+'</b></td><td style="text-align:right"><b>'+D.jose.pts.toFixed(1)+'</b></td></tr></tbody></table></div>'
       +'<div style="margin-top:8px;font-size:12.5px">Comissão <b>'+fmt(D.jose.com)+'</b> + fixo '+fmt(D.jose.fixo)+' = <b>'+fmt(D.jose.total)+'</b> (nota PJ)</div></div>';
@@ -2264,7 +2278,7 @@ function relOpcoes(D){
   const add=(n,t)=>o.push('<option value="p:'+n+'">'+t+'</option>');
   D.vends.forEach(v=>add(v.nome,'Individual · '+v.nome));
   add(D.bruno.nome,'Individual · '+D.bruno.nome);
-  add(D.jose.nome,'Individual · '+D.jose.nome);
+  if(D.jose) add(D.jose.nome,'Individual · '+D.jose.nome);
   add(D.denis.nome,'Individual · '+D.denis.nome);
   D.mecs.forEach(m=>add(m.nome,'Individual · '+m.nome+' (mecânico)'));
   return o.join('');
@@ -2662,9 +2676,9 @@ function gerarRelComissao(escopo,previa,viaClique){
   if(escopo==='todos'||escopo==='resumo'){
     let lc='',lp='',tc=0,tp=0,tf=0;
     const row=(nome,cargo,com,fixo)=>'<tr><td><b>'+nome+'</b><br><span class="mut">'+cargo+'</span></td><td class="n">'+fmt(com)+'</td><td class="n">'+(fixo?fmt(fixo):'—')+'</td><td class="n"><b>'+fmt(com+fixo)+'</b></td></tr>';
-    D.vends.forEach(v=>{lc+=row(v.nome,cargoDe(v.nome,v.slug==='samile'?'Telemarketing / Hunter':'Consultor Técnico'),v.total,0);tc+=v.total});
+    D.vends.forEach(v=>{ if(v.pj){ lp+=row(v.nome,'Consultor Técnico',v.total,v.fixo);tp+=v.total;tf+=v.fixo; return; } lc+=row(v.nome,cargoDe(v.nome,v.slug==='samile'?'Telemarketing / Hunter':'Consultor Técnico'),v.total,0);tc+=v.total});
     lc+=row(D.bruno.nome,cargoDe(D.bruno.nome,'Comprador'),D.bruno.total,0);tc+=D.bruno.total;
-    lp+=row(D.jose.nome,'Gerente',D.jose.com,D.jose.fixo);tp+=D.jose.com;tf+=D.jose.fixo;
+    if(D.jose){ lp+=row(D.jose.nome,'Gerente',D.jose.com,D.jose.fixo);tp+=D.jose.com;tf+=D.jose.fixo; }
     lp+=row(D.denis.nome,'Encarregado de oficina',D.denis.com,D.denis.fixo);tp+=D.denis.com;tf+=D.denis.fixo;
     D.mecs.forEach(m=>{lp+=row(m.nome,'Mecânico · repasse '+pctBR(m.pctA),m.valor,0);tp+=m.valor});
     pgs+='<div class="pg">'+H('Resumo de comissões')
@@ -2688,7 +2702,7 @@ function gerarRelComissao(escopo,previa,viaClique){
     const bl=v.bonuses.map(b=>'<tr><td>'+b.lbl+'</td><td class="n">'+(b.fmt==='money'?fmt(b.meta):num(b.meta))+'</td><td class="n">'+(b.fmt==='money'?fmt(b.real):num(b.real))+'</td><td class="c">'+bateu(b.bateu)+'</td><td class="n">'+fmt(b.premio)+'</td><td class="n"><b>'+fmt(b.bateu?b.premio:0)+'</b></td></tr>').join('');
     const bs=v.bonuses.reduce((a,b)=>a+(b.bateu?b.premio:0),0);
     pgs+='<div class="pg">'+H('Relatório de comissão')
-      +ID(v.nome,cargoDe(v.nome,sam?'Telemarketing / Hunter':'Consultor Técnico'),'CLT · somente comissão','Com o salário de '+compLbl(prox))
+      +(v.pj?ID(v.nome,'Consultor Técnico','PJ · prestação de serviços','Nota fiscal em '+compLbl(prox)):ID(v.nome,cargoDe(v.nome,sam?'Telemarketing / Hunter':'Consultor Técnico'),'CLT · somente comissão','Com o salário de '+compLbl(prox)))
       +SEC(1,sam?'Comissão sobre o faturamento dos carros agendados':'Comissão sobre o faturamento')
       +'<table><tbody><tr><td>Meta '+(sam?'de faturamento agendado':'de faturamento do mês')+'</td><td class="n">'+fmt(v.meta)+'</td></tr>'
       +'<tr><td>'+(sam?'Faturamento das OS agendadas por você':'Faturamento realizado')+'</td><td class="n"><b>'+fmt(v.fat)+'</b></td></tr>'
@@ -2705,7 +2719,9 @@ function gerarRelComissao(escopo,previa,viaClique){
       +'<tr><td><b>Bônus de consistência</b></td><td class="n"><b>'+fmt(v.esc)+'</b></td></tr></tbody></table>'
       +'<div class="calc">Degraus: 1 mês seguido '+fmt(dg[0])+' · 2 meses '+fmt(dg[1])+' · 3 meses ou mais '+fmt(dg[2])+'.</div>'
       +(v.garantia?SEC(4,'Garantia de remuneração (primeiros 90 dias)')+'<table><tbody><tr><td>Complemento para atingir o piso de R$ 4.000,00</td><td class="n"><b>'+fmt(v.garantia)+'</b></td></tr></tbody></table>':'')
-      +TOT('Total da comissão',v.total)+DESC(v.nome,v.total,false)+dec(false)+FT()+'</div>';
+      +(v.pj?SEC(v.garantia?5:4,'Valor fixo mensal')+'<table><tbody><tr><td>Fixo mensal (mesmo valor do Caio)</td><td class="n"><b>'+fmt(v.fixo)+'</b></td></tr></tbody></table>'
+        +TOT('Total da nota fiscal',v.total+v.fixo)+DESC(v.nome,v.total+v.fixo,true)+dec(true)
+        :TOT('Total da comissão',v.total)+DESC(v.nome,v.total,false)+dec(false))+FT()+'</div>';
   });
 
   /* ---------- Bruno ---------- */
@@ -2727,7 +2743,7 @@ function gerarRelComissao(escopo,previa,viaClique){
   }
 
   /* ---------- José (gerente) ---------- */
-  if(inc(D.jose.nome,'pj')){
+  if(D.jose&&inc(D.jose.nome,'pj')){
     const J=D.jose, FX=[[0,0.013,'até 90'],[91,0.015,'91 a 100'],[101,0.016,'101 a 107'],[108,0.017,'108 a 115'],[116,0.018,'116 a 125'],[126,0.019,'126 ou mais']];
     const fv=i=>i.fmt==='money'?fmt(i.real):num(i.real), fm=i=>i.fmt==='money'?fmt(i.meta):num(i.meta);
     const jl2=J.itens.map(i=>{const at=i.meta>0?i.real/i.meta:0;return '<tr><td>'+i.lbl+'</td><td class="n">'+fm(i)+'</td><td class="n">'+fv(i)+'</td><td class="n">'+(at>=1?'<span class="sim">':'<span class="nao">')+pc(at)+'</span></td><td class="n">'+Math.round(i.peso*100)+'</td><td class="n"><b>'+i.pts.toFixed(2).replace('.',',')+'</b></td><td class="n">'+(at<1?'<span class="nao">−'+(i.peso*100-i.pts).toFixed(1).replace('.',',')+'</span>':'<span class="sim">0</span>')+'</td></tr>'}).join('');
