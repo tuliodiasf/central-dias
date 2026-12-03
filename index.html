@@ -1446,6 +1446,18 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0}
                 <div class="fi"><label>Escada alta performance · mês atual (0 a 3)</label><input type="text" id="me-ra-escada" class="num" onblur="fmtField(this)"></div>
             </div>
         </div>
+        <div class="card">
+            <div class="ctitle">José Neto</div>
+            <div class="fg">
+                <div class="fi"><label>Faturamento (R$)</label><input type="text" id="me-jo-fat" class="num" onblur="fmtField(this)"></div>
+                <div class="fi"><label>Carros</label><input type="text" id="me-jo-carros" class="num" onblur="fmtField(this)"></div>
+                <div class="fi"><label>Óleo (L)</label><input type="text" id="me-jo-oleo" class="num" onblur="fmtField(this)"></div>
+                <div class="fi"><label>Margem (%)</label><input type="text" id="me-jo-margem" class="num" onblur="fmtField(this)"></div>
+                <div class="fi full"><label>Ticket médio (R$)</label><input type="text" id="me-jo-ticket" class="num" onblur="fmtField(this)"></div>
+                <div class="fi"><label>Meta avaliações Google</label><input type="text" id="me-jo-google" class="num" onblur="fmtField(this)"></div>
+                <div class="fi"><label>Escada alta performance · mês atual (0 a 3)</label><input type="text" id="me-jo-escada" class="num" onblur="fmtField(this)"></div>
+            </div>
+        </div>
     </div>
     <div class="grid2" style="margin-top:16px">
         <div class="card">
@@ -1532,6 +1544,16 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0}
                     <div class="fi"><label>Óleo (L)</label><input type="text" id="m-ra-oleo"></div>
                     <div class="fi"><label>Margem (%)</label><input type="text" id="m-ra-margem"></div>
                     <div class="fi"><label>Avaliações Google</label><input type="text" id="m-ra-google" placeholder="qtd no mês"></div>
+                </div>
+            </div>
+            <div>
+                <div style="font-weight:700;margin-bottom:8px">José Neto</div>
+                <div class="fg">
+                    <div class="fi"><label>Faturamento (R$)</label><input type="text" id="m-jo-fat"></div>
+                    <div class="fi"><label>Carros</label><input type="text" id="m-jo-carros"></div>
+                    <div class="fi"><label>Óleo (L)</label><input type="text" id="m-jo-oleo"></div>
+                    <div class="fi"><label>Margem (%)</label><input type="text" id="m-jo-margem"></div>
+                    <div class="fi"><label>Avaliações Google</label><input type="text" id="m-jo-google" placeholder="qtd no mês"></div>
                 </div>
             </div>
         </div>
@@ -2412,7 +2434,8 @@ supa.auth.onAuthStateChange(async (event, session) => {
 });
 
 // ═══ PAPÉIS DE ACESSO ═══
-const GESTORES = ['tulio@diascentroautomotivo.com.br','tulio.diasf@gmail.com','joseneto@diascentroautomotivo.com.br','oficina@diascentroautomotivo.com.br','keyla@diascentroautomotivo.com.br'];
+// 03/12/2026: José Neto saiu da gerência e virou vendedor (não é mais gestor)
+const GESTORES = ['tulio@diascentroautomotivo.com.br','tulio.diasf@gmail.com','oficina@diascentroautomotivo.com.br','keyla@diascentroautomotivo.com.br'];
 // Acesso ao módulo RH sem ser gestor geral (Marina lança vales e anexa NF) — manter alinhado com public.is_rh() no banco
 const RH_EXTRAS = ['fiscal@diascentroautomotivo.com.br'];
 // Acesso ao CRM Dias sem ser gestor (Samille) — manter alinhado com public.is_crm() no banco
@@ -2812,6 +2835,7 @@ async function renderMetas(){
     setVal('me-ma-fat',v('mateus','faturamento')); setVal('me-ma-carros',v('mateus','carros')); setVal('me-ma-oleo',v('mateus','oleo')); setVal('me-ma-margem',v('mateus','margem')); setVal('me-ma-ticket',v('mateus','ticket')); setVal('me-ma-google',v('mateus','google')); setVal('me-ma-escada',v('mateus','escada'));
     setVal('me-ca-fat',v('caio','faturamento')); setVal('me-ca-carros',v('caio','carros')); setVal('me-ca-oleo',v('caio','oleo')); setVal('me-ca-margem',v('caio','margem')); setVal('me-ca-ticket',v('caio','ticket')); setVal('me-ca-google',v('caio','google')); setVal('me-ca-escada',v('caio','escada'));
     setVal('me-ra-fat',v('raphael','faturamento')); setVal('me-ra-carros',v('raphael','carros')); setVal('me-ra-oleo',v('raphael','oleo')); setVal('me-ra-margem',v('raphael','margem')); setVal('me-ra-ticket',v('raphael','ticket')); setVal('me-ra-google',v('raphael','google')); setVal('me-ra-escada',v('raphael','escada'));
+    setVal('me-jo-fat',v('jose','faturamento')); setVal('me-jo-carros',v('jose','carros')); setVal('me-jo-oleo',v('jose','oleo')); setVal('me-jo-margem',v('jose','margem')); setVal('me-jo-ticket',v('jose','ticket')); setVal('me-jo-google',v('jose','google')); setVal('me-jo-escada',v('jose','escada'));
     setVal('me-sa-fat',v('samile','agendamento_fat')); setVal('me-sa-os',v('samile','agendamento_os')); setVal('me-sa-escada',v('samile','escada'));
     setVal('me-g-meta',v('oficina','google'));
     setVal('me-of-bonus-meta',v('oficina','bonus_meta')); setVal('me-of-bonus-super',v('oficina','bonus_super'));
@@ -2863,6 +2887,8 @@ async function salvarMetas(){
       {mes:mes,escopo:'samile',indicador:'agendamento_os',meta:g('me-sa-os'),supermeta:null},
       {mes:mes,escopo:'samile',indicador:'escada',meta:g('me-sa-escada'),supermeta:null}
     ];
+    // José Neto vendedor (desde 03/12/2026): só entra se a meta de faturamento dele estiver preenchida
+    if(g('me-jo-fat')>0){ [['faturamento','me-jo-fat'],['carros','me-jo-carros'],['oleo','me-jo-oleo'],['margem','me-jo-margem'],['ticket','me-jo-ticket'],['google','me-jo-google'],['escada','me-jo-escada']].forEach(function(p){ metas.push({mes:mes,escopo:'jose',indicador:p[0],meta:g(p[1]),supermeta:null}); }); }
     var ant=await supa.from('metas').select('escopo,indicador,supermeta').eq('mes',mes); (ant.data||[]).forEach(function(a){ if(a.escopo==='oficina'||a.supermeta==null) return; var x=metas.find(function(m){return m.escopo===a.escopo&&m.indicador===a.indicador;}); if(x&&x.supermeta==null) x.supermeta=a.supermeta; });
     var r1=await supa.from('metas').upsert(metas,{onConflict:'mes,escopo,indicador'});
     var fer=String((document.getElementById('me-feriados')||{}).value||'').split(',').map(brToIso).filter(Boolean);
@@ -2880,6 +2906,7 @@ async function renderConfig(){
     setVal('m-ma-fat',v('mateus','faturamento')); setVal('m-ma-carros',v('mateus','carros')); setVal('m-ma-oleo',v('mateus','oleo')); setVal('m-ma-margem',v('mateus','margem')); setVal('m-ma-google',v('mateus','google'));
     setVal('m-ca-fat',v('caio','faturamento')); setVal('m-ca-carros',v('caio','carros')); setVal('m-ca-oleo',v('caio','oleo')); setVal('m-ca-margem',v('caio','margem')); setVal('m-ca-google',v('caio','google'));
     setVal('m-ra-fat',v('raphael','faturamento')); setVal('m-ra-carros',v('raphael','carros')); setVal('m-ra-oleo',v('raphael','oleo')); setVal('m-ra-margem',v('raphael','margem')); setVal('m-ra-google',v('raphael','google'));
+    setVal('m-jo-fat',v('jose','faturamento')); setVal('m-jo-carros',v('jose','carros')); setVal('m-jo-oleo',v('jose','oleo')); setVal('m-jo-margem',v('jose','margem')); setVal('m-jo-google',v('jose','google'));
     setVal('m-sa-fat',v('samile','agendamento_fat')); setVal('m-sa-os',v('samile','agendamento_os'));
     var g=await supa.from('leituras_google').select('*').gte('dia',mes+'-01').lt('dia',mesSomar(mes,1)+'-01').order('dia',{ascending:true});
     var gg=g.data||[]; setVal('m-google', gg.length?Number(gg[gg.length-1].total):'');
@@ -2944,6 +2971,11 @@ async function salvarConfig(){
     [['faturamento','m-ra-fat'],['carros','m-ra-carros'],['oleo','m-ra-oleo'],['margem','m-ra-margem'],['google','m-ra-google']].forEach(function(p){
         var raw=String((document.getElementById(p[1])||{}).value||'').trim();
         if(raw!=='') rows.push({mes:mes,escopo:'raphael',indicador:p[0],valor:parseNum(raw)});
+    });
+    // José Neto vendedor (desde 03/12/2026): mesma regra, só grava o que foi preenchido
+    [['faturamento','m-jo-fat'],['carros','m-jo-carros'],['oleo','m-jo-oleo'],['margem','m-jo-margem'],['google','m-jo-google']].forEach(function(p){
+        var raw=String((document.getElementById(p[1])||{}).value||'').trim();
+        if(raw!=='') rows.push({mes:mes,escopo:'jose',indicador:p[0],valor:parseNum(raw)});
     });
     var r=await supa.from('realizado_manual').upsert(rows,{onConflict:'mes,escopo,indicador'});
     var gv=(document.getElementById('m-google')||{}).value;
@@ -3061,6 +3093,7 @@ async function renderResultados(){
           +'<div class="met" style="grid-column:1/-1;text-align:center"><div class="mlbl">Avaliações Google</div><div class="mval" style="font-size:18px">'+fmtNum(real(esc,'google'))+'</div><div class="msub">'+(meta(esc,'google')>0?('meta '+fmtNum(meta(esc,'google'))+' · '+pctTxt(real(esc,'google'),meta(esc,'google'))):'avaliações no mês')+'</div></div>'
           +'</div></div>'; }
     var vl=[['Matheus','mateus'],['Caio','caio']];
+    if(meta('jose','faturamento')>0) vl.push(['José Neto','jose']); // José Neto vendedor desde 03/12/2026; sem meta = fora da corrida
     if(meta('raphael','faturamento')>0) vl.push(['Raphael','raphael']); // Raphael entra a partir de out/2026; sem meta = fora da corrida (16/11/2026)
     var foraRaphael=(meta('raphael','faturamento')<=0 && real('raphael','faturamento')>0)?'<div style="margin-top:10px;padding:10px 14px;border-radius:10px;background:#fff4e5;border:1px solid #f5c26b;font-size:13px;color:#7a4b00"><b>Observação:</b> o Raphael está fora da corrida (desligado em nov/2026). O faturamento dele até a saída, '+fmtBRL(real('raphael','faturamento'))+', continua contando na meta da oficina, e a meta que ele não fez foi dividida entre Caio e Matheus.</div>':'';
     vl.sort(function(a,b){return real(b[1],'faturamento')-real(a[1],'faturamento');});
@@ -3081,7 +3114,7 @@ async function renderResultados(){
 
 // 02/11/2026 (Túlio): ausência por pessoa. A meta individual já vem abatida pelos dias fora;
 // o ritmo, o "no ritmo hoje" e o "por dia útil" de cada um contam só os dias úteis em que a pessoa trabalha.
-var ESCOPO_ALIAS={matheus:'mateus',mateus:'mateus',caio:'caio',raphael:'raphael',rafael:'raphael',samille:'samile',samile:'samile'};
+var ESCOPO_ALIAS={matheus:'mateus',mateus:'mateus',caio:'caio',raphael:'raphael',rafael:'raphael',jose:'jose',joseneto:'jose',samille:'samile',samile:'samile'};
 function ritmoPessoa(conf,mes,total,elapsed,diaCorte,mesAtual,esc){
     var aus=(conf&&conf.ausencias&&conf.ausencias[esc])?conf.ausencias[esc]:[];
     var fer=(conf&&conf.feriados)?conf.feriados:[]; var tot=total, el=elapsed;
@@ -3182,6 +3215,7 @@ async function renderComissoes(){
     if(ehGestor){ cards=cardVend('Matheus','mateus',1785)+cardVend('Caio','caio',2000)+(temRaphael?cardVend('Raphael','raphael',1700):'')+cardSamile(); }
     else if(pri.indexOf('CAIO')>=0){ cards=cardVend('Caio','caio',2000); }
     else if(pri.indexOf('RAPHAEL')>=0){ cards=cardVend('Raphael','raphael',1700); }
+    else if(pri.indexOf('JOSE')>=0){ cards='<div class="empty"><p>Seu painel de ganhos como vendedor aparece aqui assim que a sua remuneração de vendedor for cadastrada. Acompanhe sua corrida na tela Resultados.</p></div>'; } // 03/12/2026: remuneração de vendedor do José ainda não definida
     else if(pri.indexOf('MATHEUS')>=0){ cards=cardVend('Matheus','mateus',1785); }
     else if(pri.indexOf('SAMIL')>=0){ cards=cardSamile(); }
     else { cards='<div class="empty"><p>Seu indicador aparece aqui quando seu usuário estiver vinculado a um vendedor.</p></div>'; }

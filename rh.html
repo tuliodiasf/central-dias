@@ -1852,7 +1852,8 @@ const APU={mes:null,d:null,manual:{},conf:[]};
 const ADMIN_RH=['tulio@diascentroautomotivo.com.br','tulio.diasf@gmail.com'];
 const ehAdminRH=()=>ADMIN_RH.includes(((usuario&&usuario.email)||'').toLowerCase());
 /* gestores do RH (veem salário, férias, folgas, 13º, comissões). Quem não é gestor = OPERADOR (Marina/fiscal@): só vales e NFs, sem salário */
-const GESTORES_RH=['tulio@diascentroautomotivo.com.br','tulio.diasf@gmail.com','keyla@diascentroautomotivo.com.br','joseneto@diascentroautomotivo.com.br','oficina@diascentroautomotivo.com.br'];
+// 03/12/2026: José Neto saiu da gerência (não é mais gestor do RH)
+const GESTORES_RH=['tulio@diascentroautomotivo.com.br','tulio.diasf@gmail.com','keyla@diascentroautomotivo.com.br','oficina@diascentroautomotivo.com.br'];
 const ehGestorRH=()=>DEMO||GESTORES_RH.includes(((usuario&&usuario.email)||'').toLowerCase());
 const ehOperador=()=>!ehGestorRH();
 const ABAS_OPERADOR=['func','vales','nf','aniv'];
