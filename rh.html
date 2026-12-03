@@ -1945,7 +1945,9 @@ async function apurar(mes){
     })()]:[]),
     ...(mes>='2026-12'?[(function(){
       // 03/12/2026 (Túlio): José Neto saiu da gerência e virou vendedor. Remuneração igual à do Caio:
-      // mesmas faixas, bônus e escada, e o mesmo fixo do Caio no cadastro do RH. Segue PJ, então o fixo vai na nota.
+      // mesmas faixas, bônus e escada, e o mesmo fixo do Caio no cadastro do RH.
+      // Dez/2026 roda PJ como MVP (fixo vai na nota). Quando virar CLT, basta trocar o regime no cadastro do RH:
+      // aí ele sai como CLT (só comissão no relatório, fixo no holerite), igual ao Caio.
       const tkJ=R('jose','carros')>0?R('jose','faturamento')/R('jose','carros'):0;
       const fC=FUNCS.find(f=>f.nome===NOMES_COM.caio)||{fixo:1700};
       const v=vend('jose',NOMES_COM.jose,[0.01,0.0115,0.013],[200,400,600],[
@@ -1953,7 +1955,8 @@ async function apurar(mes){
         {lbl:'Óleo (L)',real:R('jose','oleo'),meta:M('jose','oleo'),premio:250,fmt:'num'},
         {lbl:'Margem (%)',real:R('jose','margem'),meta:M('jose','margem'),premio:250,fmt:'num'},
         {lbl:'Google (qtd)',real:R('jose','google'),meta:M('jose','google'),premio:150,fmt:'num'}],'Seu faturamento');
-      v.pj=true; v.fixo=Number(fC.fixo)||1700;
+      const fJ=FUNCS.find(f=>f.nome===NOMES_COM.jose)||{regime:'PJ'};
+      v.pj=String(fJ.regime||'PJ').toUpperCase()==='PJ'; v.fixo=v.pj?(Number(fC.fixo)||1700):0;
       return v;
     })()]:[]),
     vend('samile',NOMES_COM.samile,[0.007,0.0085,0.0095],[120,240,360],[
