@@ -51,6 +51,12 @@
   .assin{background:#e7f6ee;border:1px solid var(--verde);border-radius:10px;padding:12px 14px;font-size:12.8px;color:#15663f;margin-top:12px}
   .lista-ok{font-size:12.8px;margin-top:6px}
   .lista-ok div{padding:4px 0}
+  .assbox{position:relative;border:1.5px dashed #999;border-radius:10px;background:#fcfcfc;margin-top:4px;touch-action:none}
+  .assbox canvas{display:block;width:100%;height:170px;border-radius:10px;touch-action:none;cursor:crosshair}
+  .assbox .linha{position:absolute;left:18px;right:18px;bottom:38px;border-bottom:1px solid #bbb;pointer-events:none}
+  .assbox .dica{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:11.5px;color:#999;pointer-events:none}
+  .asslimpa{background:none;border:0;color:var(--verm);font-weight:700;font-size:12.5px;cursor:pointer;margin-top:6px;float:right}
+  .assimg{display:block;max-width:260px;width:100%;margin:8px 0 2px;border-bottom:1px solid #15663f;mix-blend-mode:multiply}
   @media print{
     body{background:#fff;padding:0}
     .noprint{display:none!important}
@@ -104,6 +110,10 @@
       <input type="email" id="f-email" autocomplete="email" placeholder="seuemail@exemplo.com">
       <label>Endereço completo</label>
       <input type="text" id="f-end" autocomplete="street-address" placeholder="Rua, número, bairro, cidade">
+      <label>Assinatura <small>(desenhe com o dedo)</small></label>
+      <div class="assbox"><canvas id="f-ass"></canvas><div class="linha"></div><div class="dica" id="f-ass-dica">Assine aqui</div></div>
+      <button type="button" class="asslimpa" onclick="limparAssinatura()">Limpar assinatura</button>
+      <div style="clear:both"></div>
       <button class="btn" id="f-btn" onclick="assinar()" disabled>✍️ Assinar termo</button>
       <div class="erro" id="f-erro"></div>
       <div class="validade" id="c-validade"></div>
@@ -140,6 +150,44 @@ let SNAP = null;
 
 function mostrar(id){ ['carregando','conteudo','comprovante','indisponivel'].forEach(function(x){ document.getElementById(x).style.display = x===id?'block':'none'; }); window.scrollTo(0,0); }
 function indisponivel(t,m){ document.getElementById('ind-titulo').textContent=t; document.getElementById('ind-msg').textContent=m; mostrar('indisponivel'); }
+function cpfValido(c){
+  c=String(c).replace(/\D/g,''); if(c.length!==11 || /^(\d)\1{10}$/.test(c)) return false;
+  for(var t=9;t<11;t++){ var s=0; for(var i=0;i<t;i++) s+=Number(c[i])*(t+1-i); var d=(s*10)%11%10; if(d!==Number(c[t])) return false; }
+  return true;
+}
+function cnpjValido(c){
+  c=String(c).replace(/\D/g,''); if(c.length!==14 || /^(\d)\1{13}$/.test(c)) return false;
+  var calc=function(n){ var s=0, p=n-7; for(var i=0;i<n;i++){ s+=Number(c[i])*p--; if(p<2) p=9; } var r=s%11; return r<2?0:11-r; };
+  return calc(12)===Number(c[12]) && calc(13)===Number(c[13]);
+}
+function nomeValido(n){
+  n=String(n).trim().replace(/\s+/g,' '); if(/\d/.test(n)) return false;
+  var p=n.split(' ').filter(function(x){ return x.replace(/\./g,'').length>=2; });
+  return p.length>=2 && n.length>=6;
+}
+// ── assinatura desenhada ──
+var ASS={ c:null, ctx:null, des:false, tracos:0, pts:0 };
+function iniciarAssinatura(){
+  var c=document.getElementById('f-ass'); if(!c) return; ASS.c=c;
+  var r=c.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
+  c.width=Math.round(r.width*dpr); c.height=Math.round(r.height*dpr);
+  var x=c.getContext('2d'); x.scale(dpr,dpr); x.lineWidth=2.4; x.lineCap='round'; x.lineJoin='round'; x.strokeStyle='#0b2a6b'; ASS.ctx=x;
+  var pos=function(e){ var b=c.getBoundingClientRect(); return { x:e.clientX-b.left, y:e.clientY-b.top }; };
+  c.onpointerdown=function(e){ e.preventDefault(); c.setPointerCapture(e.pointerId); ASS.des=true; ASS.tracos++; var p=pos(e); x.beginPath(); x.moveTo(p.x,p.y); document.getElementById('f-ass-dica').style.display='none'; };
+  c.onpointermove=function(e){ if(!ASS.des) return; e.preventDefault(); var p=pos(e); x.lineTo(p.x,p.y); x.stroke(); ASS.pts++; };
+  c.onpointerup=c.onpointercancel=function(){ ASS.des=false; };
+}
+function limparAssinatura(){
+  if(!ASS.c) return; ASS.ctx.save(); ASS.ctx.setTransform(1,0,0,1,0,0); ASS.ctx.clearRect(0,0,ASS.c.width,ASS.c.height); ASS.ctx.restore();
+  ASS.tracos=0; ASS.pts=0; document.getElementById('f-ass-dica').style.display='block';
+}
+function imagemAssinatura(){
+  // recorta e reduz para não pesar (fundo branco, PNG)
+  var c=ASS.c, w=600, h=Math.round(600*c.height/c.width);
+  var o=document.createElement('canvas'); o.width=w; o.height=h; var x=o.getContext('2d');
+  x.fillStyle='#fff'; x.fillRect(0,0,w,h); x.drawImage(c,0,0,w,h);
+  return o.toDataURL('image/png');
+}
 function mascaraDoc(el){
   var v=el.value.replace(/\D/g,'').slice(0,14);
   if(v.length<=11) el.value=v.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/,'.$1-$2');
@@ -197,10 +245,10 @@ async function carregar(){
       return '<label class="chk"><input type="checkbox" data-id="'+esc(c.id)+'" onchange="atualizar()"><span>'+esc(c.txt)+'</span></label>';
     }).join('');
     if(s.tel){ var ft=document.getElementById('f-tel'); ft.value=String(s.tel); mascaraTel(ft); }
-    if(s.cli){ document.getElementById('f-nome').value=s.cli; }
     if(d.expira_em) document.getElementById('c-validade').textContent='Este link é válido até '+new Date(d.expira_em).toLocaleDateString('pt-BR')+'.';
     atualizar();
     mostrar('conteudo');
+    iniciarAssinatura();
   }catch(e){ indisponivel('Sem conexão','Não conseguimos carregar o termo. Verifique sua internet e tente de novo.'); }
 }
 
@@ -224,14 +272,16 @@ async function assinar(){
   var end=document.getElementById('f-end').value.trim();
   var checks=[...document.querySelectorAll('#c-checks input')].filter(function(c){return c.checked;}).map(function(c){return c.getAttribute('data-id');});
   if(checks.length!==(SNAP.checks||[]).length){ falha('Marque todas as condições.'); return; }
-  if(nome.length<5 || nome.split(' ').length<2){ falha('Digite seu nome completo.'); return; }
-  if(cpf.length!==11 && cpf.length!==14){ falha('Digite o CPF (11 números) ou CNPJ (14 números).'); return; }
+  if(!nomeValido(nome)){ falha('Digite seu nome completo (nome e sobrenome), sem abreviar.'); return; }
+  if(cpf.length===11 ? !cpfValido(cpf) : cpf.length===14 ? !cnpjValido(cpf) : true){ falha(cpf.length===14?'CNPJ inválido. Confira os números.':'CPF inválido. Confira os números.'); return; }
   if(tel.length<10){ falha('Digite o WhatsApp com DDD.'); return; }
   if(email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ falha('E-mail inválido.'); return; }
   if(end.length<10){ falha('Digite o endereço completo.'); return; }
+  if(ASS.tracos<1 || ASS.pts<15){ falha('Desenhe sua assinatura no quadro.'); return; }
+  var assinatura=imagemAssinatura();
   var btn=document.getElementById('f-btn'); btn.disabled=true; btn.textContent='Registrando...';
   try{
-    var r=await fetch(FN_URL,{ method:'POST', headers:HDRS, body:JSON.stringify({ token, nome, cpf, telefone:tel, email, endereco:end, checks }) });
+    var r=await fetch(FN_URL,{ method:'POST', headers:HDRS, body:JSON.stringify({ token, nome, cpf, telefone:tel, email, endereco:end, checks, assinatura }) });
     var d=await r.json();
     if(r.ok && d.ok){ carregar(); return; }
     falha(d.error||'Não foi possível registrar. Tente de novo.');
@@ -249,7 +299,7 @@ function renderComprovante(d){
     +'<div class="info">'+htmlInfo(s)+'<div><div class="l">Valor</div><b>'+brl(s.valor)+'</b></div></div>'
     +'<div class="termo" style="display:block;margin-top:10px">'+htmlClausulas(s)+'</div>'
     +'<div class="sec" style="margin-top:14px">Condições aceitas</div><div class="lista-ok">'+checks+'</div>'
-    +'<div class="assin">✍️ Assinado eletronicamente por <b>'+esc(d.aceito_nome||'')+'</b> · CPF/CNPJ '+esc(d.aceito_cpf||'')+'<br>em '+esc(dh)
+    +'<div class="assin">'+(d.assinatura_img&&/^data:image\/png;base64,/.test(d.assinatura_img)?'<img class="assimg" src="'+d.assinatura_img+'" alt="Assinatura">':'')+'✍️ Assinado eletronicamente por <b>'+esc(d.aceito_nome||'')+'</b> · CPF/CNPJ '+esc(d.aceito_cpf||'')+'<br>em '+esc(dh)
     +(d.hash?'<br><span style="font-size:11px;color:#3b7a59">Código de integridade: '+esc(String(d.hash).slice(0,24))+'</span>':'')+'</div>';
   mostrar('comprovante');
 }

@@ -134,6 +134,11 @@ function orcMisturar(itens){
   for(var k=soltos.length-1;k>=0;k--){ grupos.splice(Math.min(grupos.length, Math.max(1, Math.round(passo*(k+1)))),0,[soltos[k]]); }
   return [].concat.apply([], grupos);
 }
+function cpfValido(c){
+  c=String(c).replace(/\D/g,''); if(c.length!==11 || /^(\d)\1{10}$/.test(c)) return false;
+  for(var t=9;t<11;t++){ var s=0; for(var i=0;i<t;i++) s+=Number(c[i])*(t+1-i); if((s*10)%11%10!==Number(c[t])) return false; }
+  return true;
+}
 function mascaraCpf(el){
   var v=el.value.replace(/\D/g,'').slice(0,11);
   el.value = v.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/,'.$1-$2');
@@ -200,6 +205,7 @@ async function autorizar(){
   var falha=function(m){ erro.textContent=m; erro.style.display='block'; };
   if(nome.length<5 || nome.split(' ').length<2){ falha('Digite seu nome completo.'); return; }
   if(cpf.length!==11){ falha('Digite o CPF completo (11 números).'); return; }
+  if(!cpfValido(cpf)){ falha('CPF inválido. Confira os números.'); return; }
   if(!document.getElementById('f-chk').checked){ falha('Marque a caixa confirmando que leu e autoriza o orçamento.'); return; }
   var btn=document.getElementById('f-btn');
   btn.disabled=true; btn.textContent='Registrando...';

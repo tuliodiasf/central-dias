@@ -1,6 +1,6 @@
 // Termo de autorização de desmontagem e diagnóstico de motor (entrada e aditivo de ampliação).
 // GET  ?t=token  → dados do termo para a página pública (termo-motor.html)
-// POST { token, nome, cpf, telefone, email, endereco, checks:[ids] } → registra a assinatura
+// POST { token, nome, cpf, telefone, email, endereco, checks:[ids], assinatura } → registra a assinatura
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const supa = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
@@ -16,6 +16,23 @@ const agoraBR = () => new Date().toLocaleString('pt-BR', {
   timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
 });
 const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+function cpfValido(c: string) {
+  if (c.length !== 11 || /^(\d)\1{10}$/.test(c)) return false;
+  for (let t = 9; t < 11; t++) {
+    let s = 0; for (let i = 0; i < t; i++) s += Number(c[i]) * (t + 1 - i);
+    if ((s * 10) % 11 % 10 !== Number(c[t])) return false;
+  }
+  return true;
+}
+function cnpjValido(c: string) {
+  if (c.length !== 14 || /^(\d)\1{13}$/.test(c)) return false;
+  const calc = (n: number) => { let s = 0, p = n - 7; for (let i = 0; i < n; i++) { s += Number(c[i]) * p--; if (p < 2) p = 9; } const r = s % 11; return r < 2 ? 0 : 11 - r; };
+  return calc(12) === Number(c[12]) && calc(13) === Number(c[13]);
+}
+function nomeValido(n: string) {
+  if (/\d/.test(n)) return false;
+  return n.length >= 6 && n.split(' ').filter((x) => x.replace(/\./g, '').length >= 2).length >= 2;
+}
 const mascCpf = (c: string) => (c || '').replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.***.***-$4');
 
 Deno.serve(async (req: Request) => {
@@ -27,7 +44,7 @@ Deno.serve(async (req: Request) => {
       const t = (url.searchParams.get('t') || '').trim();
       if (t.length < 20) return json({ error: 'Link inválido.' }, 400);
       const { data: a } = await supa.from('termos_motor')
-        .select('status, tipo, expira_em, snapshot, aceito_nome, aceito_em, aceito_cpf, aceito_checks, hash')
+        .select('status, tipo, expira_em, snapshot, aceito_nome, aceito_em, aceito_cpf, aceito_checks, hash, aceito_assinatura_img')
         .eq('token', t).maybeSingle();
       if (!a) return json({ error: 'Link inválido ou não encontrado.' }, 404);
       let status = a.status;
@@ -35,7 +52,7 @@ Deno.serve(async (req: Request) => {
       const out: Record<string, unknown> = { status, tipo: a.tipo, expira_em: a.expira_em, snapshot: a.snapshot };
       if (status === 'assinado') {
         out.aceito_nome = a.aceito_nome; out.aceito_em = a.aceito_em;
-        out.aceito_cpf = mascCpf(a.aceito_cpf || ''); out.aceito_checks = a.aceito_checks; out.hash = a.hash;
+        out.aceito_cpf = mascCpf(a.aceito_cpf || ''); out.aceito_checks = a.aceito_checks; out.hash = a.hash; out.assinatura_img = a.aceito_assinatura_img;
       }
       return json(out);
     }
@@ -48,11 +65,13 @@ Deno.serve(async (req: Request) => {
       const telefone = String(b.telefone || '').replace(/\D/g, '');
       const email = String(b.email || '').trim().toLowerCase();
       const endereco = String(b.endereco || '').trim().replace(/\s+/g, ' ');
+      const assinatura = String(b.assinatura || '');
       const checks: string[] = Array.isArray(b.checks) ? b.checks.map((x: unknown) => String(x)) : [];
 
       if (t.length < 20) return json({ error: 'Link inválido.' }, 400);
-      if (nome.length < 5 || nome.split(' ').length < 2) return json({ error: 'Digite o nome completo.' }, 400);
-      if (cpf.length !== 11 && cpf.length !== 14) return json({ error: 'CPF ou CNPJ inválido.' }, 400);
+      if (!nomeValido(nome)) return json({ error: 'Digite o nome completo (nome e sobrenome), sem abreviar.' }, 400);
+      if (cpf.length === 11 ? !cpfValido(cpf) : cpf.length === 14 ? !cnpjValido(cpf) : true) return json({ error: 'CPF ou CNPJ inválido. Confira os números.' }, 400);
+      if (!/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(assinatura) || assinatura.length < 1500 || assinatura.length > 400000) return json({ error: 'Desenhe sua assinatura no quadro.' }, 400);
       if (telefone.length < 10) return json({ error: 'Digite o WhatsApp com DDD.' }, 400);
       if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'E-mail inválido.' }, 400);
       if (endereco.length < 10) return json({ error: 'Digite o endereço completo.' }, 400);
@@ -74,7 +93,7 @@ Deno.serve(async (req: Request) => {
 
       const { data: upd, error } = await supa.from('termos_motor').update({
         status: 'assinado', aceito_em: agora, aceito_nome: nome, aceito_cpf: cpf, aceito_ip: ip,
-        aceito_user_agent: ua, aceito_contato: { telefone, email, endereco }, aceito_checks: aceitos
+        aceito_user_agent: ua, aceito_contato: { telefone, email, endereco }, aceito_checks: aceitos, aceito_assinatura_img: assinatura
       }).eq('id', a.id).eq('status', 'pendente').select('id');
       if (error || !upd || !upd.length) return json({ error: 'Não foi possível registrar. Tente de novo.' }, 500);
 
