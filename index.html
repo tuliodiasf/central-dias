@@ -1761,6 +1761,7 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0}
             <button id="m-btn-inativar" class="btn bsm naoadmin-only" style="margin-right:auto;display:none;background:#8a6d00;color:#fff" onclick="inativar()">🚫 Inativar</button>
             <button id="m-btn-editar" class="btn bs" onclick="editarOrcamento()">✏️ Editar itens</button>
             <button id="m-btn-link" class="btn bs" onclick="gerarLinkAutorizacao()">🔗 Link p/ cliente autorizar</button>
+            <button id="m-btn-termo" class="btn bs" onclick="abrirTermoMotor()">🔩 Termo de motor</button>
             <button class="btn bs" onclick="imprimirOrcamento()">🖨️ Imprimir / PDF</button>
             <button class="btn bs" onclick="relatorioMecanico()">🔧 Relatório do mecânico</button>
             <button id="m-btn-aprovar" class="btn" style="background:#1d7a4d;color:#fff" onclick="aprovarOrcamento()">✅ Aprovar orçamento</button>
@@ -4086,6 +4087,7 @@ function abrirModal(id) {
     if(fuLabel && usuarioLogado) fuLabel.textContent = 'Registrando como: ' + usuarioLogado.nome;
     aplicarTravaFechado(o);
     renderAceiteInfo(o);
+    renderTermoInfo(o);
     document.getElementById('modal').classList.add('open');
 }
 
@@ -4380,6 +4382,316 @@ async function renderAceiteInfo(o){
         } else { return; }
         host.insertBefore(div, host.firstChild);
     }catch(e){}
+}
+
+// ═══ TERMO DE DESMONTAGEM E DIAGNÓSTICO DE MOTOR (entrada + aditivo de ampliação) ═══
+// Regra: só desmonta com termo ASSINADO + pagamento REGISTRADO. Ampliou o escopo → para e gera aditivo.
+// Tabela termos_motor · Edge Function termo-motor · página pública termo-motor.html
+const TERMO_URL = 'https://central.diascentroautomotivo.com.br/termo-motor.html';
+const TERMO_VERSAO = 'TDM v1 · dez/2026';
+const TERMO_DIARIA = 30, TERMO_PRAZO_RET = 10;
+
+function termoTextos(d){
+    var brl=function(v){ return R$(Number(v)||0); };
+    var ass={ t:'Aceite eletrônico', p:[
+        'Declaro que li, compreendi e concordo com as condições deste termo, especialmente quanto ao pagamento antecipado, à possibilidade de retirada do veículo desmontado e à cobrança de diárias de pátio.',
+        'Reconheço a assinatura eletrônica realizada por meio desta plataforma, com registro de data, hora, endereço IP e dispositivo, como manifestação válida da minha vontade, nos termos do art. 10, §2º, da Medida Provisória nº 2.200-2/2001 e da Lei nº 14.063/2020.'
+    ]};
+    if(d.tipo==='aditivo'){
+        return {
+            clausulas:[
+                { t:'1. Ampliação autorizada', p:[
+                    'Este termo aditivo integra o Termo de Autorização de Desmontagem e Diagnóstico do orçamento nº '+d.num+(d.pai_data?', assinado em '+d.pai_data:'')+'.',
+                    'Durante a desmontagem foi identificado: '+d.motivo,
+                    'O CLIENTE autoriza expressamente a ampliação da desmontagem para: '+d.escopo_txt+'.'
+                ]},
+                { t:'2. Valor complementar', destaque:true, p:[
+                    'O valor complementar de desmontagem e diagnóstico é de '+brl(d.valor)+', mediante pagamento antecipado integral, como condição para a continuidade dos serviços.',
+                    'Aplicam-se a este valor as mesmas regras do termo original: após a execução do serviço, não será reembolsado pela simples desistência ou não aprovação do orçamento de reparo, ressalvados os direitos previstos na legislação aplicável; em caso de aprovação do reparo, será considerado na composição da mão de obra total, sem cobrança em duplicidade.'
+                ]},
+                { t:'3. Prazos', p:[
+                    'Novo prazo previsto para conclusão do diagnóstico: '+d.prazo_dias+' dia(s) útil(eis), contados da confirmação do pagamento do valor complementar.',
+                    'O prazo de '+TERMO_PRAZO_RET+' dias corridos para aprovação dos serviços ou retirada do veículo passa a contar da comunicação comprovada da conclusão do diagnóstico ampliado.'
+                ]},
+                { t:'4. Demais condições', p:[ 'Permanecem válidas todas as demais condições do termo original, que este aditivo complementa e não substitui.' ]},
+                Object.assign({}, ass, { t:'5. Aceite eletrônico' })
+            ],
+            checks:[
+                { id:'a1', txt:'Estou ciente do que foi encontrado na desmontagem e autorizo ampliar o serviço para: '+d.escopo_txt+'.' },
+                { id:'a2', txt:'Estou ciente do valor complementar de '+brl(d.valor)+', pago antecipadamente, que não é devolvido após o diagnóstico concluído e é abatido da mão de obra se eu aprovar o reparo.' },
+                { id:'a3', txt:'Estou ciente do novo prazo de diagnóstico de '+d.prazo_dias+' dia(s) útil(eis) e de que o prazo de '+TERMO_PRAZO_RET+' dias para decidir conta a partir do laudo final.' },
+                { id:'a4', txt:'Estou ciente de que todas as demais condições do termo original continuam valendo.' }
+            ]
+        };
+    }
+    var remont = Number(d.valor_remontagem)>0;
+    var tec=[
+        'O CLIENTE declara estar ciente de que, mesmo tendo ingressado na oficina em funcionamento, o veículo poderá ficar impossibilitado de funcionar após a desmontagem do motor.',
+        'A remontagem poderá exigir a substituição de componentes e a realização de reparos indispensáveis à segurança e ao funcionamento do veículo, mediante orçamento e autorização específica. Juntas, retentores e parafusos de uso único não podem ser reaproveitados, e a desmontagem pode revelar danos que só ficam visíveis com o motor aberto, os quais serão informados no laudo.'
+    ];
+    if(remont) tec.push('Caso não aprove o reparo, o CLIENTE poderá optar pela remontagem do motor sem reparo, pelo valor de '+brl(d.valor_remontagem)+', com pagamento antecipado e sem garantia de funcionamento, quando tecnicamente possível conforme o laudo.');
+    tec.push('Caso não autorize o reparo'+(remont?' nem a remontagem sem reparo':' ou a remontagem')+', o CLIENTE deverá retirar o veículo nas condições resultantes da desmontagem tecnicamente necessária, juntamente com seus componentes, mediante guincho, quando necessário, às suas expensas.');
+    return {
+        clausulas:[
+            { t:'1. Autorização e escopo', p:[
+                'O CLIENTE autoriza expressamente a desmontagem de '+d.escopo_txt.toLowerCase()+' do veículo identificado neste termo, para realização de diagnóstico técnico, identificação de falhas e elaboração do orçamento de reparo.',
+                'O serviço ora contratado compreende exclusivamente a desmontagem e o diagnóstico, com entrega de laudo técnico com fotos, não incluindo peças, reparos ou remontagem do motor.',
+                'Prazo previsto para conclusão do diagnóstico: '+d.prazo_dias+' dia(s) útil(eis), contados da confirmação do pagamento.'
+            ]},
+            { t:'2. Ampliação do diagnóstico', p:[
+                'Caso, durante a desmontagem, seja identificada a necessidade de ampliar o diagnóstico para outros componentes do motor, o serviço será interrompido e somente continuará mediante nova autorização expressa do CLIENTE, por termo aditivo, e pagamento do valor complementar nele informado.'
+            ]},
+            { t:'3. Valor e pagamento', destaque:true, p:[
+                'O valor contratado para desmontagem e diagnóstico é de '+brl(d.valor)+', mediante pagamento antecipado integral, como condição para início dos serviços.',
+                'Após a regular execução e conclusão do serviço contratado, o valor pago não será reembolsado pela simples desistência ou não aprovação do orçamento de reparo, ressalvados os direitos previstos na legislação aplicável.',
+                'Em caso de aprovação do reparo, o valor já pago será considerado na composição da mão de obra total, sem cobrança em duplicidade.'
+            ]},
+            { t:'4. Ciência das condições técnicas', destaque:true, p:tec },
+            { t:'5. Prazo para aprovação e retirada', destaque:true, p:[
+                'O CLIENTE terá o prazo de '+TERMO_PRAZO_RET+' (dez) dias corridos, contados da comunicação comprovada, pelos canais oficiais indicados neste termo, da conclusão do diagnóstico, disponibilização do laudo e do orçamento e possibilidade de retirada do veículo, para aprovar os serviços ou providenciar sua retirada.',
+                'A partir do '+(TERMO_PRAZO_RET+1)+'º dia, será cobrada diária de permanência no pátio no valor de '+brl(TERMO_DIARIA)+' (trinta reais), enquanto a demora na retirada for atribuível ao CLIENTE.',
+                'A não retirada do veículo poderá ensejar notificação extrajudicial e a adoção das medidas legais cabíveis, inclusive judiciais, para cobrança dos valores devidos e retirada do bem.'
+            ]},
+            { t:'6. Responsabilidade técnica', p:[
+                'A oficina não responderá por defeitos preexistentes, desgaste natural ou danos decorrentes de intervenções realizadas por terceiros, quando comprovadamente não relacionados aos serviços por ela executados.',
+                'A retirada do veículo desmontado será formalizada mediante registro de suas condições e dos componentes entregues, permanecendo preservadas as responsabilidades legais da oficina pelos serviços efetivamente prestados.',
+                'Nenhum reparo ou serviço complementar será executado sem autorização expressa do CLIENTE.'
+            ]},
+            { t:'7. Comunicações e declarações', p:[
+                'O CLIENTE reconhece o WhatsApp e o e-mail informados na assinatura deste termo como canais oficiais de comunicação, comprometendo-se a mantê-los atualizados.',
+                'O signatário declara ser proprietário do veículo ou ter poderes para autorizar os serviços descritos neste termo.'
+            ]},
+            Object.assign({}, ass, { t:'8. Aceite eletrônico' })
+        ],
+        checks:[
+            { id:'c1', txt:'Autorizo expressamente a desmontagem de '+d.escopo_txt.toLowerCase()+' para diagnóstico técnico.' },
+            { id:'c2', txt:'Estou ciente de que o valor de '+brl(d.valor)+' remunera só a desmontagem e o diagnóstico, é pago antecipadamente e não é devolvido após o diagnóstico concluído. Se eu aprovar o reparo, ele é abatido da mão de obra.' },
+            { id:'c3', txt:'Estou ciente de que a remontagem não está incluída e de que o veículo poderá ser devolvido desmontado, necessitando de guincho às minhas custas.'+(remont?' Posso optar pela remontagem sem reparo por '+brl(d.valor_remontagem)+', sem garantia de funcionamento.':'') },
+            { id:'c4', txt:'Estou ciente de que, se for preciso ampliar a desmontagem, o serviço para e só continua com minha nova autorização e o pagamento do complemento.' },
+            { id:'c5', txt:'Estou ciente da cobrança de '+brl(TERMO_DIARIA)+' por dia a partir do '+(TERMO_PRAZO_RET+1)+'º dia após receber o laudo, caso eu não aprove o serviço nem retire o veículo.' },
+            { id:'c6', txt:'Estou ciente de que nenhum reparo será feito sem a minha autorização expressa.' },
+            { id:'c7', txt:'Declaro ser proprietário do veículo ou ter poderes para autorizar este serviço, e reconheço o WhatsApp e o e-mail que vou informar como canais oficiais de comunicação.' }
+        ]
+    };
+}
+
+async function termosDoOrc(orcId){
+    var r=await supa.from('termos_motor').select('*').eq('orcamento_id',orcId).order('criado_em',{ascending:true});
+    if(r.error){ console.error(r.error); return null; }
+    return r.data||[];
+}
+
+// situação consolidada do orçamento (para o selo no modal)
+function termoSituacao(lista){
+    var vivos=(lista||[]).filter(function(t){ return t.status!=='cancelado'; });
+    var ent=vivos.filter(function(t){ return t.tipo==='entrada'; }).pop();
+    if(!ent) return null;
+    var adit=vivos.filter(function(t){ return t.tipo==='aditivo'; }).pop();
+    var venc=function(t){ return t.status==='pendente' && t.expira_em && new Date(t.expira_em)<new Date(); };
+    if(adit && !adit.pago_em){
+        if(adit.status==='pendente') return { cor:'amar', txt: venc(adit)?'⏸ AMPLIAÇÃO: link do aditivo EXPIROU. Gere um novo. NÃO desmontar além do autorizado.':'⏸ AMPLIAÇÃO aguardando assinatura do cliente. NÃO desmontar além do autorizado ('+(ent.snapshot.escopo_txt||'')+').' };
+        return { cor:'amar', txt:'⏸ AMPLIAÇÃO assinada, aguardando pagamento do complemento ('+R$(Number(adit.valor)||0)+'). NÃO desmontar além do autorizado.' };
+    }
+    if(ent.status==='pendente') return { cor: venc(ent)?'verm':'amar', txt: venc(ent)?'🔩 Link do termo de motor EXPIROU. Gere um novo. NÃO iniciar a desmontagem.':'🔩 Termo de motor enviado, aguardando assinatura do cliente. NÃO iniciar a desmontagem.' };
+    if(!ent.pago_em) return { cor:'amar', txt:'🔩 Termo de motor ASSINADO por '+(ent.aceito_nome||'')+' · aguardando registro do pagamento ('+R$(Number(ent.valor)||0)+') para liberar.' };
+    var esc=(adit&&adit.pago_em)?adit.snapshot.escopo_txt:ent.snapshot.escopo_txt;
+    return { cor:'verde', txt:'✅ LIBERADO PARA DESMONTAR: '+(esc||'')+' · termo assinado e pagamento registrado'+((adit&&adit.pago_em)?' (com ampliação)':'') };
+}
+
+async function renderTermoInfo(o){
+    var host=document.getElementById('m-status-form'); if(!host||!o) return;
+    var old=document.getElementById('m-termo-info'); if(old) old.remove();
+    var lista=await termosDoOrc(o.id); if(!lista || cur!==o.id) return;
+    var s=termoSituacao(lista); if(!s) return;
+    var old2=document.getElementById('m-termo-info'); if(old2) old2.remove();
+    var cores={ verde:['#e7f6ee','#1d7a4d','#15663f'], amar:['#fef3c7','#e0b13a','#7a5200'], verm:['#fef2f2','#fca5a5','#b91c1c'] }[s.cor];
+    var div=document.createElement('div'); div.id='m-termo-info';
+    div.style.cssText='background:'+cores[0]+';border:1px solid '+cores[1]+';color:'+cores[2]+';border-radius:8px;padding:9px 12px;margin:2px 0 12px;font-size:12.5px;font-weight:700;cursor:pointer';
+    div.title='Abrir termo de motor';
+    div.textContent=s.txt;
+    div.onclick=function(){ abrirTermoMotor(); };
+    host.insertBefore(div, host.firstChild);
+}
+
+function termoFechar(){ var ov=document.getElementById('termo-ov'); if(ov) ov.remove(); }
+function termoOverlay(html){
+    termoFechar();
+    var ov=document.createElement('div'); ov.id='termo-ov';
+    ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:99999;display:flex;align-items:flex-start;justify-content:center;padding:24px 14px;overflow:auto;font-family:inherit';
+    ov.innerHTML='<div style="background:#fff;border-radius:14px;max-width:560px;width:100%;padding:20px;box-shadow:0 10px 40px rgba(0,0,0,.3);font-size:13.5px;color:#111">'+html+'</div>';
+    ov.addEventListener('click', function(e){ if(e.target===ov) termoFechar(); });
+    document.body.appendChild(ov);
+    return ov;
+}
+var _tmInp='width:100%;padding:9px 10px;border:1px solid #ccc;border-radius:8px;font-size:14px;margin-top:3px';
+var _tmLab='display:block;font-size:11.5px;font-weight:700;color:#555;margin-top:10px';
+
+async function abrirTermoMotor(){
+    const o=db.orcs.find(x=>x.id==cur); if(!o) return;
+    termoOverlay('<div style="padding:20px;text-align:center;color:#666">Carregando...</div>');
+    var lista=await termosDoOrc(o.id);
+    if(lista===null){ termoFechar(); toast('❌ Erro ao carregar o termo.'); return; }
+    var vivos=lista.filter(function(t){ return t.status!=='cancelado'; });
+    if(!vivos.some(function(t){ return t.tipo==='entrada'; })) return termoForm('entrada', o, null);
+    var stt=function(t){
+        if(t.status==='pendente'){ var v=t.expira_em&&new Date(t.expira_em)<new Date(); return v?'<span style="color:#b91c1c">⚠ link expirado</span>':'<span style="color:#92600a">🔗 aguardando assinatura</span>'; }
+        if(t.status==='assinado' && !t.pago_em) return '<span style="color:#92600a">✍️ assinado · aguardando pagamento</span>';
+        if(t.status==='assinado') return '<span style="color:#15663f">✅ assinado e pago</span>';
+        return '<span style="color:#999">cancelado</span>';
+    };
+    var dh=function(x){ return x?new Date(x).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):''; };
+    var cards=vivos.map(function(t){
+        var s=t.snapshot||{};
+        var h='<div style="border:1px solid #e3e3e3;border-radius:10px;padding:12px;margin-top:10px">'
+            +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+(t.tipo==='aditivo'?'Aditivo de ampliação':'Termo de entrada')+'</b><span style="font-size:12px;font-weight:700">'+stt(t)+'</span></div>'
+            +'<div style="font-size:12.5px;color:#555;margin-top:4px">'+escH(s.escopo_txt||'')+' · '+R$(Number(t.valor)||0)+' · gerado em '+dh(t.criado_em)+' por '+escH(t.criado_por||'')+'</div>';
+        if(t.status==='assinado') h+='<div style="font-size:12.5px;color:#15663f;margin-top:4px">Assinado por <b>'+escH(t.aceito_nome||'')+'</b> em '+dh(t.aceito_em)+'</div>';
+        if(t.pago_em) h+='<div style="font-size:12.5px;color:#15663f">Pago '+R$(Number(t.pago_valor)||0)+(t.pago_forma?' ('+escH(t.pago_forma)+')':'')+' · registrado em '+dh(t.pago_em)+' por '+escH(t.pago_por||'')+'</div>';
+        h+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">';
+        if(t.status==='pendente') h+='<button class="btn bs bsm" onclick="termoCopiarLink(\''+t.id+'\')">📋 Copiar link</button>';
+        h+='<button class="btn bs bsm" onclick="window.open(TERMO_URL+\'?t='+t.token+'\',\'_blank\')">📄 '+(t.status==='assinado'?'Ver / imprimir termo':'Ver como o cliente vê')+'</button>';
+        if(t.status==='pendente' || (t.status==='assinado' && !t.pago_em)) h+='<button class="btn bsm" style="background:#fff;border:1px solid #b91c1c;color:#b91c1c" onclick="termoCancelar(\''+t.id+'\')">Cancelar</button>';
+        h+='</div>';
+        if(t.status==='assinado' && !t.pago_em){
+            h+='<div style="background:#f7f7f8;border-radius:8px;padding:10px;margin-top:10px"><b style="font-size:12.5px">Registrar pagamento</b>'
+              +'<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">'
+              +'<input id="tm-pv-'+t.id+'" type="number" step="0.01" value="'+(Number(t.valor)||0)+'" style="'+_tmInp+';flex:1;min-width:110px;margin:0">'
+              +'<select id="tm-pf-'+t.id+'" style="'+_tmInp+';flex:1;min-width:110px;margin:0"><option>PIX</option><option>Cartão de crédito</option><option>Cartão de débito</option><option>Dinheiro</option><option>Transferência</option></select>'
+              +'<button class="btn bsm" style="background:#1d7a4d;color:#fff" onclick="termoPagar(\''+t.id+'\')">💰 Confirmar</button></div></div>';
+        }
+        return h+'</div>';
+    }).join('');
+    var ent=vivos.filter(function(t){ return t.tipo==='entrada'; }).pop();
+    var aditAberto=vivos.some(function(t){ return t.tipo==='aditivo' && !t.pago_em; });
+    var podeAditivo = ent && ent.pago_em && !aditAberto;
+    var sit=termoSituacao(lista);
+    termoOverlay(
+        '<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:800;font-size:16px">🔩 Termo de motor · Orçamento '+escH(o.num)+'</div><button onclick="termoFechar()" style="background:none;border:0;font-size:20px;cursor:pointer;color:#666">✕</button></div>'
+        +(sit?'<div style="margin-top:10px;padding:9px 12px;border-radius:8px;font-weight:700;font-size:12.5px;background:'+(sit.cor==='verde'?'#e7f6ee':'#fef3c7')+';color:'+(sit.cor==='verde'?'#15663f':'#7a5200')+'">'+escH(sit.txt)+'</div>':'')
+        +cards
+        +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">'
+        +(podeAditivo?'<button class="btn bp bsm" onclick="termoForm(\'aditivo\', null, \''+ent.id+'\')">➕ Ampliar diagnóstico (aditivo)</button>':'')
+        +(!ent.pago_em?'<button class="btn bs bsm" onclick="termoForm(\'entrada\')">🔁 Gerar novo termo de entrada</button>':'')
+        +'<button class="btn bs bsm" onclick="abrirTermoMotor()">↻ Atualizar</button></div>'
+        +(aditAberto?'<div style="font-size:12px;color:#7a5200;margin-top:8px">Há uma ampliação em aberto: o técnico não pode desmontar além do escopo já liberado.</div>':'')
+    );
+}
+
+function termoForm(tipo, o, paiId){
+    o = o || db.orcs.find(x=>x.id==cur); if(!o) return;
+    var ad = tipo==='aditivo';
+    var esc='<label style="'+_tmLab+'">'+(ad?'Ampliar para':'O que vai ser desmontado')+'</label>'
+        +'<select id="tm-esc" style="'+_tmInp+'" onchange="document.getElementById(\'tm-esc-out\').style.display=this.value===\'outro\'?\'block\':\'none\'">'
+        +(ad?'':'<option value="Cabeçote">Cabeçote</option>')+'<option value="Motor completo"'+(ad?' selected':'')+'>Motor completo</option><option value="outro">Outro (descrever)</option></select>'
+        +'<input id="tm-esc-out" placeholder="Descreva o que será desmontado" style="'+_tmInp+';display:none">';
+    var html='<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:800;font-size:16px">'+(ad?'➕ Aditivo de ampliação':'🔩 Termo de desmontagem de motor')+'</div><button onclick="termoFechar()" style="background:none;border:0;font-size:20px;cursor:pointer;color:#666">✕</button></div>'
+        +'<div style="font-size:12.5px;color:#666;margin-top:2px">Orçamento '+escH(o.num)+' · '+escH(o.cli||'')+' · '+escH(o.placa||'')+'</div>'
+        +(ad?'<label style="'+_tmLab+'">O que foi encontrado na desmontagem (vai para o cliente)</label><textarea id="tm-mot" rows="3" style="'+_tmInp+'" placeholder="Ex.: água no óleo e marca na camisa do cilindro 2; sinais de trinca no bloco"></textarea>':'')
+        +esc
+        +(ad?'':'<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">'
+            +'<div><label style="'+_tmLab+'">Veículo</label><input id="tm-vei" value="'+escH(o.veiculo||'')+'" style="'+_tmInp+'"></div>'
+            +'<div><label style="'+_tmLab+'">KM</label><input id="tm-km" inputmode="numeric" style="'+_tmInp+'"></div>'
+            +'<div><label style="'+_tmLab+'">Nº da O.S. (se já tiver)</label><input id="tm-os" value="'+escH(o.osErp||'')+'" style="'+_tmInp+'"></div>'
+            +'<div><label style="'+_tmLab+'">Telefone do cliente</label><input id="tm-tel" value="'+escH(o.tel||'')+'" style="'+_tmInp+'"></div></div>')
+        +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">'
+        +'<div><label style="'+_tmLab+'">'+(ad?'Valor complementar (R$)':'Valor desmontagem e diagnóstico (R$)')+'</label><input id="tm-val" type="number" step="0.01" style="'+_tmInp+'"></div>'
+        +'<div><label style="'+_tmLab+'">Prazo do diagnóstico (dias úteis)</label><input id="tm-prz" type="number" value="'+(ad?2:3)+'" style="'+_tmInp+'"></div>'
+        +(ad?'':'<div><label style="'+_tmLab+'">Remontagem sem reparo (R$, opcional)</label><input id="tm-rem" type="number" step="0.01" placeholder="deixe vazio se não oferecer" style="'+_tmInp+'"></div>')
+        +'<div><label style="'+_tmLab+'">Validade do link (dias)</label><input id="tm-dias" type="number" value="3" style="'+_tmInp+'"></div></div>'
+        +'<div id="tm-erro" style="display:none;background:#fee2e2;color:#b91c1c;border-radius:8px;padding:8px 10px;margin-top:10px;font-size:12.5px"></div>'
+        +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn bs" onclick="termoFechar()">Cancelar</button>'
+        +'<button class="btn bp" id="tm-ger" onclick="termoGerar(\''+tipo+'\','+(paiId?'\''+paiId+'\'':'null')+')">🔗 Gerar link para o cliente</button></div>';
+    termoOverlay(html);
+}
+
+async function termoGerar(tipo, paiId){
+    const o=db.orcs.find(x=>x.id==cur); if(!o) return;
+    var ad=tipo==='aditivo';
+    var g=function(id){ var e=document.getElementById(id); return e?e.value.trim():''; };
+    var erro=function(m){ var e=document.getElementById('tm-erro'); e.textContent=m; e.style.display='block'; };
+    var escopo=g('tm-esc')==='outro'?g('tm-esc-out'):g('tm-esc');
+    var valor=Math.round((parseFloat(g('tm-val'))||0)*100)/100;
+    var prazo=parseInt(g('tm-prz'))||0, dias=parseInt(g('tm-dias'))||0;
+    var rem=ad?0:Math.round((parseFloat(g('tm-rem'))||0)*100)/100;
+    if(!escopo) return erro('Informe o que vai ser desmontado.');
+    if(ad && g('tm-mot').length<10) return erro('Descreva o que foi encontrado na desmontagem.');
+    if(valor<=0) return erro('Informe o valor.');
+    if(prazo<=0) return erro('Informe o prazo do diagnóstico.');
+    if(dias<=0) return erro('Informe a validade do link.');
+    var pai=null;
+    if(ad){
+        var rp=await supa.from('termos_motor').select('*').eq('id',paiId).maybeSingle(); pai=rp.data;
+        if(!pai || !pai.pago_em) return erro('O termo de entrada precisa estar assinado e pago.');
+    }
+    var btn=document.getElementById('tm-ger'); if(btn){ btn.disabled=true; btn.textContent='Gerando...'; }
+    var d={ tipo:tipo, num:o.num, escopo_txt:escopo, valor:valor, prazo_dias:prazo, valor_remontagem:rem,
+            motivo:ad?g('tm-mot'):'', pai_data: pai&&pai.aceito_em?new Date(pai.aceito_em).toLocaleDateString('pt-BR'):'' };
+    var tx=termoTextos(d);
+    var ps=pai?pai.snapshot||{}:{};
+    var snapshot={ versao:TERMO_VERSAO, tipo:tipo, num:o.num, cli:o.cli||'', vend:o.vend||'', data:hoje(),
+        placa:ad?ps.placa:(o.placa||''), veiculo:ad?ps.veiculo:g('tm-vei'), km:ad?ps.km:g('tm-km'), os:ad?ps.os:g('tm-os'),
+        tel:ad?((pai.aceito_contato&&pai.aceito_contato.telefone)||ps.tel):g('tm-tel'),
+        escopo_txt:escopo, valor:valor, prazo_dias:prazo, valor_remontagem:rem||null, diaria:TERMO_DIARIA, prazo_retirada:TERMO_PRAZO_RET,
+        motivo:d.motivo||null, termo_pai:pai?pai.id:null, clausulas:tx.clausulas, checks:tx.checks };
+    var hash=await sha256Hex(JSON.stringify(snapshot));
+    var token=(crypto.randomUUID?crypto.randomUUID().replace(/-/g,''):String(Date.now())+Math.random().toString(36).slice(2))+Math.random().toString(36).slice(2,10);
+    var expira=new Date(Date.now()+dias*86400000).toISOString();
+    var canc=0; try{ var rc=await supa.rpc('termo_motor_cancelar_pendentes',{ p_orcamento_id:o.id, p_tipo:tipo }); canc=Number(rc.data)||0; }catch(e){}
+    var ins=await supa.from('termos_motor').insert({ orcamento_id:o.id, orcamento_num:o.num, tipo:tipo, termo_pai:pai?pai.id:null,
+        token:token, snapshot:snapshot, hash:hash, versao:TERMO_VERSAO, valor:valor, criado_por:(usuarioLogado?.email||''), expira_em:expira });
+    if(ins.error){ console.error(ins.error); if(btn){ btn.disabled=false; btn.textContent='🔗 Gerar link para o cliente'; } return erro('Erro ao gerar o termo. Tente de novo.'); }
+    var validade=new Date(expira).toLocaleDateString('pt-BR');
+    await termoFollowup(o, (ad?'➕ ADITIVO DE AMPLIAÇÃO gerado: ':'🔩 TERMO DE DESMONTAGEM gerado: ')+escopo+' · '+R$(valor)+' · prazo '+prazo+' dia(s) útil(eis) · link válido até '+validade
+        +(ad?' · encontrado: '+d.motivo:'')+(canc?' · '+canc+' link(s) anterior(es) cancelado(s)':'')+' · aguardando assinatura do cliente');
+    var copiou=await termoCopiarMsg(o, tipo, valor, TERMO_URL+'?t='+token, validade);
+    termoFechar(); renderTermoInfo(o);
+    alert((copiou?'Termo gerado e MENSAGEM COPIADA! ✅\n\nÉ só colar na conversa do WhatsApp com o cliente.':'Termo gerado! ✅\n\nCopie e envie ao cliente:\n\n'+TERMO_URL+'?t='+token)+'\n\nVálido até '+validade+'.\n\nLembrete: só desmontar depois de ASSINADO e com o PAGAMENTO registrado.');
+}
+
+async function termoCopiarMsg(o, tipo, valor, link, validade){
+    var msg = tipo==='aditivo'
+        ? 'Olá'+(o.cli?' '+primeiroNome(o.cli):'')+'! Aqui é da Dias Centro Automotivo.\n\nNa desmontagem do motor do seu veículo ('+(o.placa||'')+') encontramos um ponto que precisa de uma análise mais completa. Paramos o serviço e só continuamos com a sua autorização.\n\nNo link abaixo estão o que encontramos, o valor complementar ('+R$(valor)+') e as condições para você autorizar:\n\n'+link+'\n\nVálido até '+validade+'. Qualquer dúvida estou à disposição!'
+        : 'Olá'+(o.cli?' '+primeiroNome(o.cli):'')+'! Aqui é da Dias Centro Automotivo. 😊\n\nPara fazermos a desmontagem e o diagnóstico do motor do seu veículo ('+(o.placa||'')+'), precisamos da sua autorização digital. No link abaixo estão o valor ('+R$(valor)+') e todas as condições:\n\n'+link+'\n\nVálido até '+validade+'. Assim que assinar e confirmar o pagamento, já iniciamos o serviço!';
+    try{ await navigator.clipboard.writeText(msg); return true; }catch(e){ return false; }
+}
+
+async function termoCopiarLink(id){
+    const o=db.orcs.find(x=>x.id==cur); if(!o) return;
+    var r=await supa.from('termos_motor').select('*').eq('id',id).maybeSingle(); var t=r.data; if(!t) return;
+    var ok=await termoCopiarMsg(o, t.tipo, Number(t.valor)||0, TERMO_URL+'?t='+t.token, t.expira_em?new Date(t.expira_em).toLocaleDateString('pt-BR'):'');
+    toast(ok?'✅ Mensagem com o link copiada!':'Link: '+TERMO_URL+'?t='+t.token);
+}
+
+async function termoPagar(id){
+    const o=db.orcs.find(x=>x.id==cur); if(!o) return;
+    var v=Math.round((parseFloat(document.getElementById('tm-pv-'+id).value)||0)*100)/100;
+    var f=document.getElementById('tm-pf-'+id).value;
+    if(v<=0){ alert('Informe o valor recebido.'); return; }
+    if(!confirm('Confirmar o recebimento de '+R$(v)+' ('+f+')?\n\nCom isso o técnico fica LIBERADO para desmontar.')) return;
+    var r=await supa.rpc('termo_motor_registrar_pagamento',{ p_id:id, p_valor:v, p_forma:f });
+    if(r.error){ alert('Não foi possível registrar: '+(r.error.message||'')); return; }
+    var rt=await supa.from('termos_motor').select('tipo,snapshot').eq('id',id).maybeSingle();
+    var t=rt.data||{};
+    await termoFollowup(o, '💰 Pagamento de '+R$(v)+' ('+f+') registrado para o '+(t.tipo==='aditivo'?'aditivo de ampliação':'termo de desmontagem')+' · ✅ LIBERADO PARA DESMONTAR: '+((t.snapshot&&t.snapshot.escopo_txt)||''));
+    toast('✅ Pagamento registrado. Desmontagem liberada!');
+    renderTermoInfo(o); abrirTermoMotor();
+}
+
+async function termoCancelar(id){
+    const o=db.orcs.find(x=>x.id==cur); if(!o) return;
+    var mot=prompt('Motivo do cancelamento do termo:'); if(mot===null) return;
+    var r=await supa.rpc('termo_motor_cancelar',{ p_id:id, p_motivo:mot });
+    if(r.error){ alert('Não foi possível cancelar: '+(r.error.message||'')); return; }
+    await termoFollowup(o, '🚫 Termo de motor cancelado'+(mot?': '+mot:''));
+    toast('Termo cancelado.'); renderTermoInfo(o); abrirTermoMotor();
+}
+
+async function termoFollowup(o, txt){
+    var entry={ data:hoje(), data_hora:agora(), vend:(usuarioLogado&&usuarioLogado.nome)?usuarioLogado.nome:'SISTEMA', txt:txt };
+    try{
+        var r=await supa.rpc('orc_add_followup',{ p_id:o.id, p_entry:entry });
+        if(!r.error && r.data){ o.fus=r.data; if(cur===o.id) renderFuLog(o); }
+    }catch(e){ console.warn('follow-up termo:', e); }
 }
 
 async function aprovarOrcamento(){

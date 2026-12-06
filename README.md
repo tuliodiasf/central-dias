@@ -15,6 +15,9 @@ Histórico e volta de versão: pelo próprio GitHub / painel de deploys.
 | gerador_icf_dias.html | Gerador ICF (iframe) |
 | cotacao_pecas.html | Cotação de peças |
 | autorizar.html | Página pública: cliente autoriza orçamento |
+| termo-motor.html | Página pública: cliente assina o termo de desmontagem de motor (e aditivo de ampliação) |
 | assinar-vale.html | Página pública: funcionário assina vale |
 | manifest.webmanifest, apple-touch-icon.png, icon-*.png, favicon-32.png | Ícone do app ao salvar na tela inicial do celular |
 | logo-mini.png | Logo pequena do menu recolhido |
+
+Código das Edge Functions guardado em `supabase/functions/` (não é enviado para a HostGator; publicar pelo Supabase).

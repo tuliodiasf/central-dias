@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Autorização de Desmontagem de Motor · Dias Centro Automotivo</title>
+<style>
+  :root{ --verm:#C8102E; --verm-d:#9E0C22; --preto:#111; --cinza:#666; --borda:#e6e6e6; --fundo:#f6f6f7; --verde:#1d7a4d; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;background:var(--fundo);color:var(--preto);padding:16px;line-height:1.5}
+  .wrap{max-width:600px;margin:0 auto}
+  .topo{display:flex;align-items:center;gap:12px;background:#111;border-radius:14px;padding:16px 18px;margin-bottom:14px}
+  .topo img{height:40px}
+  .topo .t1{color:#fff;font-weight:800;font-size:16px;letter-spacing:.02em}
+  .topo .t2{color:#bbb;font-size:11.5px}
+  .card{background:#fff;border:1px solid var(--borda);border-radius:14px;padding:18px;margin-bottom:12px}
+  .tag{display:inline-block;background:var(--verm);color:#fff;font-weight:800;font-size:11px;letter-spacing:.06em;padding:5px 12px;border-radius:999px;margin-bottom:10px}
+  h1{font-size:19px;margin-bottom:2px}
+  .sub{color:var(--cinza);font-size:13px}
+  .info{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin-top:12px;font-size:13.5px}
+  .info .l{color:var(--cinza);font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+  .valor{display:flex;justify-content:space-between;align-items:center;background:#111;color:#fff;border-radius:12px;padding:14px 16px}
+  .valor .l{font-size:12px;color:#bbb;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+  .valor b{font-size:24px;white-space:nowrap}
+  .valor-sub{font-size:12px;color:var(--cinza);margin-top:8px}
+  .sec{font-size:12px;font-weight:800;color:var(--verm);text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid #eee;padding-bottom:5px;margin:0 0 10px}
+  .chk{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1.5px solid #e2e2e2;border-radius:10px;margin-bottom:8px;font-size:13.5px;color:#222;cursor:pointer}
+  .chk.on{border-color:var(--verde);background:#eef8f2}
+  .chk input{width:22px;height:22px;flex-shrink:0;accent-color:var(--verde);margin-top:1px}
+  .cont{font-size:12.5px;font-weight:700;color:var(--cinza);text-align:right;margin-top:4px}
+  .cont.ok{color:var(--verde)}
+  .ler{display:block;width:100%;background:#fff;border:1.5px dashed #bbb;border-radius:10px;padding:11px;font-size:13.5px;font-weight:700;color:#333;cursor:pointer;margin-bottom:12px}
+  .termo{font-size:12.8px;color:#222;display:none}
+  .termo h3{font-size:12.5px;font-weight:800;text-transform:uppercase;margin:12px 0 4px;letter-spacing:.02em}
+  .termo p{margin-bottom:6px;text-align:justify}
+  .termo .dest{background:#FBE7EA;border-left:4px solid var(--verm);padding:8px 10px;border-radius:6px;font-weight:600}
+  label{display:block;font-size:12px;font-weight:700;margin:12px 0 4px}
+  label small{font-weight:500;color:var(--cinza)}
+  input[type=text],input[type=email],input[type=tel]{width:100%;padding:13px 14px;border:1px solid #ccc;border-radius:10px;font-size:16px}
+  .btn{width:100%;padding:16px;border:0;border-radius:12px;background:var(--verde);color:#fff;font-size:16.5px;font-weight:800;cursor:pointer;letter-spacing:.02em;margin-top:16px}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn2{width:100%;padding:13px;border:1.5px solid #111;border-radius:12px;background:#fff;color:#111;font-size:15px;font-weight:800;cursor:pointer;margin-top:10px}
+  .erro{background:#fee2e2;border:1px solid #fca5a5;color:#b91c1c;border-radius:10px;padding:11px 14px;font-size:13px;margin-top:10px;display:none}
+  .estado{text-align:center;padding:30px 18px}
+  .estado .ic{font-size:44px;margin-bottom:10px}
+  .estado h2{font-size:18px;margin-bottom:6px}
+  .estado p{color:var(--cinza);font-size:13.5px}
+  .validade{font-size:12px;color:var(--cinza);text-align:center;margin-top:10px}
+  .rod{color:#999;font-size:11px;text-align:center;margin:16px 0 6px}
+  .assin{background:#e7f6ee;border:1px solid var(--verde);border-radius:10px;padding:12px 14px;font-size:12.8px;color:#15663f;margin-top:12px}
+  .lista-ok{font-size:12.8px;margin-top:6px}
+  .lista-ok div{padding:4px 0}
+  @media print{
+    body{background:#fff;padding:0}
+    .noprint{display:none!important}
+    .card{border:0;padding:6px 0}
+    .termo{display:block!important}
+    .topo{background:#fff;border:1px solid #111}
+    .topo .t1{color:#111}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topo">
+    <img src="logo-menu.png" alt="Dias Centro Automotivo" onerror="this.src='logo.png';this.onerror=function(){this.style.display='none'};">
+    <div><div class="t1">DIAS CENTRO AUTOMOTIVO</div><div class="t2">Av. João Mendes, 540 · Uberlândia/MG</div></div>
+  </div>
+
+  <div id="carregando" class="card estado"><div class="ic">🔧</div><h2>Carregando o termo...</h2><p>Um instante.</p></div>
+
+  <!-- TELA DE ASSINATURA -->
+  <div id="conteudo" style="display:none">
+    <div class="card">
+      <span class="tag" id="c-tag">AUTORIZAÇÃO DE DESMONTAGEM</span>
+      <h1 id="c-tit">Desmontagem e diagnóstico</h1>
+      <div class="sub" id="c-sub"></div>
+      <div class="info" id="c-info"></div>
+    </div>
+
+    <div class="card">
+      <div class="valor"><span class="l" id="c-valor-l">Desmontagem e diagnóstico</span><b id="c-valor"></b></div>
+      <div class="valor-sub" id="c-valor-sub"></div>
+    </div>
+
+    <div class="card">
+      <div class="sec">Leia e marque cada condição</div>
+      <button class="ler noprint" onclick="toggleTermo(this)">📄 Ler o termo completo</button>
+      <div class="termo" id="c-termo"></div>
+      <div id="c-checks"></div>
+      <div class="cont" id="c-cont"></div>
+    </div>
+
+    <div class="card">
+      <div class="sec">Seus dados para a assinatura</div>
+      <label>Nome completo</label>
+      <input type="text" id="f-nome" autocomplete="name" placeholder="Digite seu nome completo">
+      <label>CPF ou CNPJ</label>
+      <input type="text" id="f-cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="18" oninput="mascaraDoc(this)">
+      <label>WhatsApp <small>(canal oficial de comunicação)</small></label>
+      <input type="tel" id="f-tel" inputmode="numeric" placeholder="(34) 99999-9999" maxlength="15" oninput="mascaraTel(this)">
+      <label>E-mail <small>(opcional)</small></label>
+      <input type="email" id="f-email" autocomplete="email" placeholder="seuemail@exemplo.com">
+      <label>Endereço completo</label>
+      <input type="text" id="f-end" autocomplete="street-address" placeholder="Rua, número, bairro, cidade">
+      <button class="btn" id="f-btn" onclick="assinar()" disabled>✍️ Assinar termo</button>
+      <div class="erro" id="f-erro"></div>
+      <div class="validade" id="c-validade"></div>
+    </div>
+  </div>
+
+  <!-- COMPROVANTE (depois de assinado) -->
+  <div id="comprovante" style="display:none">
+    <div class="card estado noprint" style="padding:22px 18px">
+      <div class="ic">✅</div><h2>Termo assinado!</h2>
+      <p>Sua assinatura foi registrada com data, hora e identificação.<br>Guarde este comprovante.</p>
+      <button class="btn2" onclick="window.print()">🖨️ Salvar comprovante em PDF</button>
+    </div>
+    <div class="card" id="comp-doc"></div>
+  </div>
+
+  <div id="indisponivel" class="card estado" style="display:none">
+    <div class="ic">⚠️</div><h2 id="ind-titulo">Link indisponível</h2>
+    <p id="ind-msg">Este link não está mais disponível. Fale com a oficina para receber um novo.</p>
+    <p style="margin-top:10px"><a href="https://wa.me/553432131003" style="color:var(--verm);font-weight:700">Falar com a Dias no WhatsApp</a></p>
+  </div>
+
+  <div class="rod">Assinatura eletrônica registrada com data, hora e identificação · Dias Centro Automotivo</div>
+</div>
+
+<script>
+const FN_URL = 'https://lprogvakqrhnpvekggld.supabase.co/functions/v1/termo-motor';
+const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imxwcm9ndmFrcXJobnB2ZWtnZ2xkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk5MjI0MjgsImV4cCI6MjA5NTQ5ODQyOH0.UfbV-dRGDYx_Oe3VMQueQWEfo-_X-EEL12RdEZlhydo';
+const HDRS = { 'Authorization': 'Bearer ' + ANON, 'apikey': ANON, 'Content-Type': 'application/json' };
+const token = new URLSearchParams(location.search).get('t') || '';
+const brl = v => 'R$ ' + (Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let SNAP = null;
+
+function mostrar(id){ ['carregando','conteudo','comprovante','indisponivel'].forEach(function(x){ document.getElementById(x).style.display = x===id?'block':'none'; }); window.scrollTo(0,0); }
+function indisponivel(t,m){ document.getElementById('ind-titulo').textContent=t; document.getElementById('ind-msg').textContent=m; mostrar('indisponivel'); }
+function mascaraDoc(el){
+  var v=el.value.replace(/\D/g,'').slice(0,14);
+  if(v.length<=11) el.value=v.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/,'.$1-$2');
+  else el.value=v.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2}).*/,'$1.$2.$3/$4-$5');
+}
+function mascaraTel(el){
+  var v=el.value.replace(/\D/g,'').slice(0,11);
+  el.value = v.length>10 ? v.replace(/(\d{2})(\d{5})(\d{0,4})/,'($1) $2-$3') : v.replace(/(\d{2})(\d{4})(\d{0,4})/,'($1) $2-$3');
+}
+function toggleTermo(b){ var t=document.getElementById('c-termo'); var on=t.style.display==='block'; t.style.display=on?'none':'block'; b.textContent=on?'📄 Ler o termo completo':'🔼 Fechar o termo completo'; }
+function dataBR(iso){ return iso ? String(iso).slice(0,10).split('-').reverse().join('/') : ''; }
+
+function htmlInfo(s){
+  var i='';
+  if(s.cli) i+='<div><div class="l">Cliente</div><b>'+esc(s.cli)+'</b></div>';
+  if(s.placa) i+='<div><div class="l">Placa</div><b>'+esc(s.placa)+'</b></div>';
+  if(s.veiculo) i+='<div><div class="l">Veículo</div><b>'+esc(s.veiculo)+'</b></div>';
+  if(s.km) i+='<div><div class="l">KM</div><b>'+esc(s.km)+'</b></div>';
+  if(s.num) i+='<div><div class="l">Orçamento</div><b>Nº '+esc(s.num)+'</b></div>';
+  if(s.os) i+='<div><div class="l">Ordem de serviço</div><b>'+esc(s.os)+'</b></div>';
+  if(s.escopo_txt) i+='<div><div class="l">Escopo</div><b>'+esc(s.escopo_txt)+'</b></div>';
+  if(s.prazo_dias) i+='<div><div class="l">Prazo do diagnóstico</div><b>'+esc(s.prazo_dias)+' dia(s) útil(eis)</b></div>';
+  return i;
+}
+function htmlClausulas(s){
+  return (s.clausulas||[]).map(function(c){
+    return '<h3>'+esc(c.t)+'</h3>'+(c.p||[]).map(function(p){ return '<p'+(c.destaque?' class="dest"':'')+'>'+esc(p)+'</p>'; }).join('');
+  }).join('');
+}
+function titulo(s){ return s.tipo==='aditivo' ? 'Aditivo de ampliação do diagnóstico' : 'Autorização de desmontagem e diagnóstico de motor'; }
+
+async function carregar(){
+  if(!token){ indisponivel('Link inválido','Este endereço está incompleto. Abra o link exatamente como recebeu no WhatsApp.'); return; }
+  try{
+    var r=await fetch(FN_URL+'?t='+encodeURIComponent(token),{ headers:HDRS });
+    var d=await r.json();
+    if(!r.ok){ indisponivel('Link inválido', d.error||'Link não encontrado. Fale com a oficina.'); return; }
+    SNAP=d.snapshot||{};
+    if(d.status==='assinado'){ renderComprovante(d); return; }
+    if(d.status==='expirado'){ indisponivel('Link expirado','O prazo deste link venceu. Fale com a oficina para receber um novo.'); return; }
+    if(d.status!=='pendente'){ indisponivel('Link indisponível','Este link foi cancelado pela oficina. Peça um novo.'); return; }
+    var s=SNAP;
+    document.title=titulo(s)+' · Dias Centro Automotivo';
+    document.getElementById('c-tag').textContent = s.tipo==='aditivo' ? 'ADITIVO DE AMPLIAÇÃO' : 'AUTORIZAÇÃO DE DESMONTAGEM';
+    document.getElementById('c-tit').textContent = titulo(s);
+    document.getElementById('c-sub').textContent = s.tipo==='aditivo'
+      ? 'Durante a desmontagem identificamos a necessidade de ampliar o diagnóstico. Confira e autorize para continuarmos.'
+      : 'Confira as condições e assine para liberarmos a desmontagem do motor.';
+    document.getElementById('c-info').innerHTML=htmlInfo(s);
+    document.getElementById('c-valor-l').textContent = s.tipo==='aditivo' ? 'Valor complementar' : 'Desmontagem e diagnóstico';
+    document.getElementById('c-valor').textContent=brl(s.valor);
+    document.getElementById('c-valor-sub').textContent='Pagamento antecipado, condição para iniciar o serviço. Se você aprovar o reparo, este valor é abatido da mão de obra.';
+    document.getElementById('c-termo').innerHTML=htmlClausulas(s);
+    document.getElementById('c-checks').innerHTML=(s.checks||[]).map(function(c){
+      return '<label class="chk"><input type="checkbox" data-id="'+esc(c.id)+'" onchange="atualizar()"><span>'+esc(c.txt)+'</span></label>';
+    }).join('');
+    if(s.tel){ var ft=document.getElementById('f-tel'); ft.value=String(s.tel); mascaraTel(ft); }
+    if(s.cli){ document.getElementById('f-nome').value=s.cli; }
+    if(d.expira_em) document.getElementById('c-validade').textContent='Este link é válido até '+new Date(d.expira_em).toLocaleDateString('pt-BR')+'.';
+    atualizar();
+    mostrar('conteudo');
+  }catch(e){ indisponivel('Sem conexão','Não conseguimos carregar o termo. Verifique sua internet e tente de novo.'); }
+}
+
+function atualizar(){
+  var cs=[...document.querySelectorAll('#c-checks input')];
+  var n=cs.filter(function(c){ return c.checked; }).length;
+  cs.forEach(function(c){ c.closest('.chk').classList.toggle('on', c.checked); });
+  var cont=document.getElementById('c-cont');
+  cont.textContent=n+' de '+cs.length+' condições aceitas';
+  cont.classList.toggle('ok', n===cs.length);
+  document.getElementById('f-btn').disabled = n!==cs.length;
+}
+
+async function assinar(){
+  var erro=document.getElementById('f-erro'); erro.style.display='none';
+  var falha=function(m){ erro.textContent=m; erro.style.display='block'; };
+  var nome=document.getElementById('f-nome').value.trim();
+  var cpf=document.getElementById('f-cpf').value.replace(/\D/g,'');
+  var tel=document.getElementById('f-tel').value.replace(/\D/g,'');
+  var email=document.getElementById('f-email').value.trim();
+  var end=document.getElementById('f-end').value.trim();
+  var checks=[...document.querySelectorAll('#c-checks input')].filter(function(c){return c.checked;}).map(function(c){return c.getAttribute('data-id');});
+  if(checks.length!==(SNAP.checks||[]).length){ falha('Marque todas as condições.'); return; }
+  if(nome.length<5 || nome.split(' ').length<2){ falha('Digite seu nome completo.'); return; }
+  if(cpf.length!==11 && cpf.length!==14){ falha('Digite o CPF (11 números) ou CNPJ (14 números).'); return; }
+  if(tel.length<10){ falha('Digite o WhatsApp com DDD.'); return; }
+  if(email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ falha('E-mail inválido.'); return; }
+  if(end.length<10){ falha('Digite o endereço completo.'); return; }
+  var btn=document.getElementById('f-btn'); btn.disabled=true; btn.textContent='Registrando...';
+  try{
+    var r=await fetch(FN_URL,{ method:'POST', headers:HDRS, body:JSON.stringify({ token, nome, cpf, telefone:tel, email, endereco:end, checks }) });
+    var d=await r.json();
+    if(r.ok && d.ok){ carregar(); return; }
+    falha(d.error||'Não foi possível registrar. Tente de novo.');
+  }catch(e){ falha('Sem conexão. Verifique sua internet e tente de novo.'); }
+  btn.disabled=false; btn.textContent='✍️ Assinar termo';
+}
+
+function renderComprovante(d){
+  var s=SNAP;
+  var dh=d.aceito_em?new Date(d.aceito_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+  var checks=(d.aceito_checks||s.checks||[]).map(function(c){ return '<div>☑ '+esc(c.txt)+'</div>'; }).join('');
+  document.getElementById('comp-doc').innerHTML=
+    '<span class="tag">'+(s.tipo==='aditivo'?'ADITIVO DE AMPLIAÇÃO':'TERMO ASSINADO')+'</span>'
+    +'<h1>'+esc(titulo(s))+'</h1><div class="sub">Versão do termo: '+esc(s.versao||'')+'</div>'
+    +'<div class="info">'+htmlInfo(s)+'<div><div class="l">Valor</div><b>'+brl(s.valor)+'</b></div></div>'
+    +'<div class="termo" style="display:block;margin-top:10px">'+htmlClausulas(s)+'</div>'
+    +'<div class="sec" style="margin-top:14px">Condições aceitas</div><div class="lista-ok">'+checks+'</div>'
+    +'<div class="assin">✍️ Assinado eletronicamente por <b>'+esc(d.aceito_nome||'')+'</b> · CPF/CNPJ '+esc(d.aceito_cpf||'')+'<br>em '+esc(dh)
+    +(d.hash?'<br><span style="font-size:11px;color:#3b7a59">Código de integridade: '+esc(String(d.hash).slice(0,24))+'</span>':'')+'</div>';
+  mostrar('comprovante');
+}
+
+carregar();
+</script>
+</body>
+</html>
