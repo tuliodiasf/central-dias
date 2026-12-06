@@ -768,6 +768,7 @@ async function salvarOrcamento(){
       tel:(document.getElementById('c-tel').value||'').trim(),
       placa:(document.getElementById('c-placa').value||'').trim().toUpperCase(),
       veiculo:(document.getElementById('c-veic').value||'').trim(),
+      km:((document.getElementById('c-km').value||'').replace(/\D/g,''))||null,
       vend: vend, mecanico:(document.getElementById('o-mec').value||''),
       data: document.getElementById('o-data').value||null,
       previsao_entrega: dtLocalParaIso(document.getElementById('o-prev-entrega')?document.getElementById('o-prev-entrega').value:''),
@@ -909,6 +910,7 @@ async function carregarEdicao(id){
     document.getElementById('c-tel').value=o.tel||'';
     document.getElementById('c-placa').value=o.placa||'';
     document.getElementById('c-veic').value=o.veiculo||'';
+    document.getElementById('c-km').value=o.km||'';
     if(o.placa) __ultimaPlacaBuscada=String(o.placa).toUpperCase().replace(/[^A-Z0-9]/g,''); // não re-consulta a placa ao editar (já temos o veículo salvo)
     document.getElementById('c-obs').value=o.obs||'';
     document.getElementById('o-desc').value=o.desconto||0;
@@ -1141,7 +1143,7 @@ window.addEventListener('message', function(ev){
     novoEmBranco(true);
     try{ window.scrollTo(0,0); }catch(e){}
   } else if(d.tipo==='dca-edit' && d.id){
-    novoEmBranco(false);            // limpa TUDO antes (inclusive CPF/ano/km/endereço, que a edição não preenche)
+    novoEmBranco(false);            // limpa TUDO antes (inclusive CPF/ano/endereço, que a edição não preenche; o KM é salvo e volta)
     carregarEdicao(d.id);
     try{ window.scrollTo(0,0); }catch(e){}
   }

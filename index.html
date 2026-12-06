@@ -1715,7 +1715,7 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0}
 <!-- ── FERRAMENTAS · ORÇAMENTO ── -->
 <div id="pg-ferr-orcamento" class="page">
     <div class="ph"><div><div class="ptitle">Novo Orçamento</div><div class="psub">monte o orçamento no padrão Dias e gere o PDF pro cliente</div></div></div>
-    <iframe src="gerador_orcamento_dias.html?v=20261206" title="Orçamento Dias" style="width:100%;height:calc(100vh - 150px);min-height:640px;border:1px solid var(--border);border-radius:12px;background:#fff"></iframe>
+    <iframe src="gerador_orcamento_dias.html?v=20261206b" title="Orçamento Dias" style="width:100%;height:calc(100vh - 150px);min-height:640px;border:1px solid var(--border);border-radius:12px;background:#fff"></iframe>
 </div>
 
 </main>
@@ -1865,6 +1865,7 @@ function dbToJs(row) {
         aprovadoEm:  row.aprovado_em || null,
         mecanico:    row.mecanico || '',
         veiculo:     row.veiculo || '',
+        km:          row.km || '',
         autClienteEm:   row.aut_cliente_em || null,
         autClienteNome: row.aut_cliente_nome || '',
         previsaoEntrega: row.previsao_entrega || null,
@@ -4588,7 +4589,7 @@ function termoForm(tipo, o, paiId){
         +'<div style="font-size:12.5px;color:#666;margin-top:2px">Orçamento '+escH(o.num)+' · '+escH(o.cli||'')+' · '+escH(o.placa||'')+'</div>'
         +(ad?'<label style="'+_tmLab+'">O que foi encontrado na desmontagem (vai para o cliente)</label><textarea id="tm-mot" rows="3" style="'+_tmInp+'" placeholder="Ex.: água no óleo e marca na camisa do cilindro 2; sinais de trinca no bloco"></textarea>':'')
         +esc
-        +(ad?'':'<div id="tm-aviso" style="margin-top:10px;padding:9px 12px;border-radius:8px;font-size:12.5px;background:#f3f4f6;color:#555">🔎 Buscando a O.S. desta placa no Oficina Inteligente...</div>')
+        +(ad?'':'<div id="tm-aviso" style="margin-top:10px;padding:9px 12px;border-radius:8px;font-size:12.5px;background:#f3f4f6;color:#555"></div>')
         +(ad?'':'<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">'
             +'<div><label style="'+_tmLab+'">Veículo</label><input id="tm-vei" value="'+escH(o.veiculo||'')+'" style="'+_tmInp+'"></div>'
             +'<div><label style="'+_tmLab+'">KM</label><input id="tm-km" inputmode="numeric" style="'+_tmInp+'"></div>'
@@ -4606,36 +4607,15 @@ function termoForm(tipo, o, paiId){
     if(!ad) termoPreencherOS(o);
 }
 
-// Busca a O.S. no Oficina Inteligente (base coletada pelo robô) e preenche O.S. e KM.
-// Só usa O.S. da placa se estiver ABERTA ou for recente (15 dias); O.S. antiga fechada não serve.
-async function termoPreencherOS(o){
+// O.S. e KM vêm do próprio orçamento (digitados na edição). Só avisa quando estão vazios ou zerados.
+function termoPreencherOS(o){
     var av=document.getElementById('tm-aviso'); if(!av) return;
-    var aviso=function(tipo, html){
-        var c={ ok:['#e7f6ee','#15663f'], alerta:['#fef3c7','#7a5200'], erro:['#fef2f2','#b91c1c'] }[tipo];
-        av.style.background=c[0]; av.style.color=c[1]; av.innerHTML=html;
-    };
-    try{
-        var r=await supa.rpc('termo_motor_buscar_os',{ p_placa:o.placa||'', p_os:o.osErp||'' });
-        if(!document.getElementById('tm-aviso')) return;
-        var x=(r.data||[])[0];
-        var limite=new Date(Date.now()-15*86400000).toISOString().slice(0,10);
-        var serve = x && (o.osErp || /aberta/i.test(x.situacao||'') || (x.data && x.data>=limite));
-        if(!serve){
-            aviso('alerta', '⚠ <b>Nenhuma O.S. aberta encontrada</b> para a placa '+escH(o.placa||'')+' no Oficina Inteligente'
-                +(x?' (a última é a nº '+x.os_id+' de '+String(x.data).split('-').reverse().join('/')+', '+escH((x.situacao||'').toLowerCase())+')':'')
-                +'.<br>Abra a O.S. no OI e digite o número e o KM abaixo. O robô atualiza a base às 5h47, 12h e 19h.');
-            return;
-        }
-        var fOs=document.getElementById('tm-os'), fKm=document.getElementById('tm-km');
-        if(fOs && !fOs.value) fOs.value=String(x.os_id);
-        var kmOk = Number(x.km)>10;
-        if(fKm && !fKm.value && kmOk) fKm.value=String(x.km);
-        var dt=x.data?String(x.data).split('-').reverse().join('/'):'';
-        if(kmOk) aviso('ok','✅ Dados puxados da O.S. nº <b>'+x.os_id+'</b> ('+escH((x.situacao||'').toLowerCase())+', '+dt+'): KM '+Number(x.km).toLocaleString('pt-BR')+'. Confira antes de gerar.');
-        else aviso('erro','⚠ O.S. nº <b>'+x.os_id+'</b> encontrada, mas o <b>KM está zerado</b> no Oficina Inteligente. Corrija o KM na O.S. e digite o KM correto abaixo.');
-    }catch(e){
-        if(document.getElementById('tm-aviso')) aviso('alerta','⚠ Não foi possível consultar a O.S. agora. Preencha O.S. e KM manualmente.');
-    }
+    var km=parseInt(String(o.km||'').replace(/\D/g,''))||0;
+    var fKm=document.getElementById('tm-km'); if(fKm && !fKm.value && km) fKm.value=String(km);
+    var falta=[]; if(!o.osErp) falta.push('o <b>Nº da O.S.</b>'); if(km<=10) falta.push('o <b>KM</b>'+(km?' (está '+km+')':''));
+    if(!falta.length){ av.style.background='#e7f6ee'; av.style.color='#15663f'; av.innerHTML='✅ O.S. nº <b>'+escH(o.osErp)+'</b> e KM '+km.toLocaleString('pt-BR')+' puxados do orçamento. Confira antes de gerar.'; return; }
+    av.style.background='#fef3c7'; av.style.color='#7a5200';
+    av.innerHTML='⚠ Falta '+falta.join(' e ')+' no orçamento. Digite abaixo ou preencha na edição do orçamento (assim fica salvo para as próximas vezes).';
 }
 
 async function termoGerar(tipo, paiId){
@@ -5028,7 +5008,7 @@ async function voltarDoGerador(id){
     if(id && db.orcs.find(function(x){ return x.id==id; })){ abrirModal(id); }
     else if(id){ toast('Orçamento não encontrado na lista (pode ter sido excluído).'); }
 }
-var GERADOR_SRC='gerador_orcamento_dias.html?v=20261206';
+var GERADOR_SRC='gerador_orcamento_dias.html?v=20261206b';
 // Vigia da PRIMEIRA carga: se o iframe estático não carregou (tela cinza quebrada do print),
 // ou se o navegador está com uma versão antiga do gerador em cache (sem a ponte), recarrega.
 setTimeout(function(){ if(!__gerPronto) recarregarGerador(''); }, 10000);
