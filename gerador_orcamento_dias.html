@@ -258,6 +258,7 @@
     <button class="b" id="btn-salvar" onclick="salvarOrcamento()" style="background:#1d7a4d;color:#fff">💾 Salvar orçamento</button>
     <button class="b" id="btn-aprovar" onclick="aprovarOrcamentoGer()" style="background:#0b3d25;color:#fff;border:2px solid #19d36a">✅ Aprovar orçamento</button>
     <button class="b" id="btn-linkaut" onclick="gerarLinkAut()" style="background:#111;color:#fff">🔗 Link p/ cliente autorizar</button>
+    <button class="b" id="btn-termo" onclick="abrirTermoMotorCentral()" style="background:#5a3e1b;color:#fff">🔩 Termo de motor</button>
     <button class="b b-print" onclick="imprimir()">🖨️ Gerar orçamento / PDF</button>
     <button class="b" onclick="relatorioServico()" style="background:#1f6fd6;color:#fff">🔧 Relatório de serviço</button>
     <button class="b" onclick="abrirCotacaoPecas()" style="background:#8a6d00;color:#fff">📝 Cotação de peças (rascunho)</button>
@@ -872,6 +873,11 @@ async function aprovarOrcamentoGer(){
   setTimeout(function(){ if(confirm('Gerar o Relatório de Serviço para o mecânico (uso interno)?')) relatorioServico(); }, 300);
 }
 // Volta para a tela resumida (modal) do orçamento na Central sem precisar procurar de novo na lista
+// Termo de desmontagem de motor: abre o resumo do orçamento na Central já com o termo aberto
+function abrirTermoMotorCentral(){
+  if(!window.EDIT_ID){ alert('Salve o orçamento primeiro (💾 Salvar orçamento). Depois gere o termo de motor.'); return; }
+  avisaCentral({tipo:'dca-termo-motor', id:window.EDIT_ID});
+}
 function voltarResumo(){
   avisaCentral({tipo:'dca-voltar-modal', id:window.EDIT_ID||null});
 }

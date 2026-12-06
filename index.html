@@ -1715,7 +1715,7 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0}
 <!-- ── FERRAMENTAS · ORÇAMENTO ── -->
 <div id="pg-ferr-orcamento" class="page">
     <div class="ph"><div><div class="ptitle">Novo Orçamento</div><div class="psub">monte o orçamento no padrão Dias e gere o PDF pro cliente</div></div></div>
-    <iframe src="gerador_orcamento_dias.html?v=20261203" title="Orçamento Dias" style="width:100%;height:calc(100vh - 150px);min-height:640px;border:1px solid var(--border);border-radius:12px;background:#fff"></iframe>
+    <iframe src="gerador_orcamento_dias.html?v=20261206" title="Orçamento Dias" style="width:100%;height:calc(100vh - 150px);min-height:640px;border:1px solid var(--border);border-radius:12px;background:#fff"></iframe>
 </div>
 
 </main>
@@ -4974,6 +4974,10 @@ window.addEventListener('message', function(ev){
     if(d && d.tipo==='dca-voltar-modal'){
         voltarDoGerador(d.id);
     }
+    // botão "Termo de motor" do gerador → abre o resumo do orçamento e o termo de motor
+    if(d && d.tipo==='dca-termo-motor'){
+        voltarDoGerador(d.id).then(function(){ if(cur==d.id) abrirTermoMotor(); });
+    }
 });
 var __pgAntesEditar='lista';
 async function voltarDoGerador(id){
@@ -4984,7 +4988,7 @@ async function voltarDoGerador(id){
     if(id && db.orcs.find(function(x){ return x.id==id; })){ abrirModal(id); }
     else if(id){ toast('Orçamento não encontrado na lista (pode ter sido excluído).'); }
 }
-var GERADOR_SRC='gerador_orcamento_dias.html?v=20261203';
+var GERADOR_SRC='gerador_orcamento_dias.html?v=20261206';
 // Vigia da PRIMEIRA carga: se o iframe estático não carregou (tela cinza quebrada do print),
 // ou se o navegador está com uma versão antiga do gerador em cache (sem a ponte), recarrega.
 setTimeout(function(){ if(!__gerPronto) recarregarGerador(''); }, 10000);
