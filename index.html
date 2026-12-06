@@ -4588,6 +4588,7 @@ function termoForm(tipo, o, paiId){
         +'<div style="font-size:12.5px;color:#666;margin-top:2px">Orçamento '+escH(o.num)+' · '+escH(o.cli||'')+' · '+escH(o.placa||'')+'</div>'
         +(ad?'<label style="'+_tmLab+'">O que foi encontrado na desmontagem (vai para o cliente)</label><textarea id="tm-mot" rows="3" style="'+_tmInp+'" placeholder="Ex.: água no óleo e marca na camisa do cilindro 2; sinais de trinca no bloco"></textarea>':'')
         +esc
+        +(ad?'':'<div id="tm-aviso" style="margin-top:10px;padding:9px 12px;border-radius:8px;font-size:12.5px;background:#f3f4f6;color:#555">🔎 Buscando a O.S. desta placa no Oficina Inteligente...</div>')
         +(ad?'':'<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">'
             +'<div><label style="'+_tmLab+'">Veículo</label><input id="tm-vei" value="'+escH(o.veiculo||'')+'" style="'+_tmInp+'"></div>'
             +'<div><label style="'+_tmLab+'">KM</label><input id="tm-km" inputmode="numeric" style="'+_tmInp+'"></div>'
@@ -4602,6 +4603,39 @@ function termoForm(tipo, o, paiId){
         +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:16px"><button class="btn bs" onclick="termoFechar()">Cancelar</button>'
         +'<button class="btn bp" id="tm-ger" onclick="termoGerar(\''+tipo+'\','+(paiId?'\''+paiId+'\'':'null')+')">🔗 Gerar link para o cliente</button></div>';
     termoOverlay(html);
+    if(!ad) termoPreencherOS(o);
+}
+
+// Busca a O.S. no Oficina Inteligente (base coletada pelo robô) e preenche O.S. e KM.
+// Só usa O.S. da placa se estiver ABERTA ou for recente (15 dias); O.S. antiga fechada não serve.
+async function termoPreencherOS(o){
+    var av=document.getElementById('tm-aviso'); if(!av) return;
+    var aviso=function(tipo, html){
+        var c={ ok:['#e7f6ee','#15663f'], alerta:['#fef3c7','#7a5200'], erro:['#fef2f2','#b91c1c'] }[tipo];
+        av.style.background=c[0]; av.style.color=c[1]; av.innerHTML=html;
+    };
+    try{
+        var r=await supa.rpc('termo_motor_buscar_os',{ p_placa:o.placa||'', p_os:o.osErp||'' });
+        if(!document.getElementById('tm-aviso')) return;
+        var x=(r.data||[])[0];
+        var limite=new Date(Date.now()-15*86400000).toISOString().slice(0,10);
+        var serve = x && (o.osErp || /aberta/i.test(x.situacao||'') || (x.data && x.data>=limite));
+        if(!serve){
+            aviso('alerta', '⚠ <b>Nenhuma O.S. aberta encontrada</b> para a placa '+escH(o.placa||'')+' no Oficina Inteligente'
+                +(x?' (a última é a nº '+x.os_id+' de '+String(x.data).split('-').reverse().join('/')+', '+escH((x.situacao||'').toLowerCase())+')':'')
+                +'.<br>Abra a O.S. no OI e digite o número e o KM abaixo. O robô atualiza a base às 5h47, 12h e 19h.');
+            return;
+        }
+        var fOs=document.getElementById('tm-os'), fKm=document.getElementById('tm-km');
+        if(fOs && !fOs.value) fOs.value=String(x.os_id);
+        var kmOk = Number(x.km)>10;
+        if(fKm && !fKm.value && kmOk) fKm.value=String(x.km);
+        var dt=x.data?String(x.data).split('-').reverse().join('/'):'';
+        if(kmOk) aviso('ok','✅ Dados puxados da O.S. nº <b>'+x.os_id+'</b> ('+escH((x.situacao||'').toLowerCase())+', '+dt+'): KM '+Number(x.km).toLocaleString('pt-BR')+'. Confira antes de gerar.');
+        else aviso('erro','⚠ O.S. nº <b>'+x.os_id+'</b> encontrada, mas o <b>KM está zerado</b> no Oficina Inteligente. Corrija o KM na O.S. e digite o KM correto abaixo.');
+    }catch(e){
+        if(document.getElementById('tm-aviso')) aviso('alerta','⚠ Não foi possível consultar a O.S. agora. Preencha O.S. e KM manualmente.');
+    }
 }
 
 async function termoGerar(tipo, paiId){
@@ -4618,6 +4652,12 @@ async function termoGerar(tipo, paiId){
     if(valor<=0) return erro('Informe o valor.');
     if(prazo<=0) return erro('Informe o prazo do diagnóstico.');
     if(dias<=0) return erro('Informe a validade do link.');
+    if(!ad){
+        var kmN=parseInt(String(g('tm-km')).replace(/\D/g,''))||0, faltas=[];
+        if(!g('tm-os')) faltas.push('Nº da O.S.');
+        if(kmN<=10) faltas.push('KM');
+        if(faltas.length && !confirm('Atenção: '+faltas.join(' e ')+(faltas.length>1?' estão vazios ou zerados.':' está vazio ou zerado.')+'\n\nO KM e a O.S. ficam registrados no termo assinado pelo cliente e fazem falta numa disputa.\n\nGerar o termo mesmo assim?')) return;
+    }
     var pai=null;
     if(ad){
         var rp=await supa.from('termos_motor').select('*').eq('id',paiId).maybeSingle(); pai=rp.data;
