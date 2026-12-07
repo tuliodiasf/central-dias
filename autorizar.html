@@ -43,6 +43,12 @@
   .estado h2{font-size:18px;margin-bottom:6px}
   .estado p{color:var(--cinza);font-size:13.5px}
   .rod{color:#999;font-size:11px;text-align:center;margin:16px 0 6px}
+  .assbox{position:relative;border:1.5px dashed #999;border-radius:10px;background:#fcfcfc;margin-top:4px;touch-action:none}
+  .assbox canvas{display:block;width:100%;height:170px;border-radius:10px;touch-action:none;cursor:crosshair}
+  .assbox .linha{position:absolute;left:18px;right:18px;bottom:38px;border-bottom:1px solid #bbb;pointer-events:none}
+  .assbox .dica{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:11.5px;color:#999;pointer-events:none}
+  .asslimpa{background:none;border:0;color:var(--verm);font-weight:700;font-size:12.5px;cursor:pointer;margin-top:6px;float:right}
+  label small{font-weight:500;color:var(--cinza)}
   .obsbox{background:#fafafa;border:1px solid #eee;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#444;white-space:pre-wrap;margin-top:10px}
 </style>
 </head>
@@ -81,8 +87,18 @@
       <div class="sec">Sua autorização</div>
       <label>Nome completo</label>
       <input id="f-nome" autocomplete="name" placeholder="Digite seu nome completo">
-      <label>CPF</label>
-      <input id="f-cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="14" oninput="mascaraCpf(this)">
+      <label>CPF ou CNPJ</label>
+      <input id="f-cpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" maxlength="18" oninput="mascaraCpf(this)">
+      <label>WhatsApp <small>(canal oficial de comunicação)</small></label>
+      <input id="f-tel" type="tel" inputmode="numeric" placeholder="(34) 99999-9999" maxlength="15" oninput="mascaraTel(this)">
+      <label>E-mail <small>(opcional)</small></label>
+      <input id="f-email" type="email" autocomplete="email" placeholder="seuemail@exemplo.com">
+      <label>Endereço completo</label>
+      <input id="f-end" autocomplete="street-address" placeholder="Rua, número, bairro, cidade">
+      <label>Assinatura <small>(desenhe com o dedo)</small></label>
+      <div class="assbox"><canvas id="f-ass"></canvas><div class="linha"></div><div class="dica" id="f-ass-dica">Assine aqui</div></div>
+      <button type="button" class="asslimpa" onclick="limparAssinatura()">Limpar assinatura</button>
+      <div style="clear:both"></div>
       <div class="chk"><input type="checkbox" id="f-chk"><span>Li os itens e valores acima e <b>AUTORIZO</b> a Dias Centro Automotivo a executar este orçamento.</span></div>
       <button class="btn" id="f-btn" onclick="autorizar()">✅ Autorizar orçamento</button>
       <div class="erro" id="f-erro"></div>
@@ -139,9 +155,45 @@ function cpfValido(c){
   for(var t=9;t<11;t++){ var s=0; for(var i=0;i<t;i++) s+=Number(c[i])*(t+1-i); if((s*10)%11%10!==Number(c[t])) return false; }
   return true;
 }
+function cnpjValido(c){
+  c=String(c).replace(/\D/g,''); if(c.length!==14 || /^(\d)\1{13}$/.test(c)) return false;
+  var calc=function(n){ var s=0, p=n-7; for(var i=0;i<n;i++){ s+=Number(c[i])*p--; if(p<2) p=9; } var r=s%11; return r<2?0:11-r; };
+  return calc(12)===Number(c[12]) && calc(13)===Number(c[13]);
+}
+function nomeValido(n){
+  n=String(n).trim().replace(/\s+/g,' '); if(/\d/.test(n)) return false;
+  return n.length>=6 && n.split(' ').filter(function(x){ return x.replace(/\./g,'').length>=2; }).length>=2;
+}
 function mascaraCpf(el){
+  var v=el.value.replace(/\D/g,'').slice(0,14);
+  if(v.length<=11) el.value=v.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/,'.$1-$2');
+  else el.value=v.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2}).*/,'$1.$2.$3/$4-$5');
+}
+function mascaraTel(el){
   var v=el.value.replace(/\D/g,'').slice(0,11);
-  el.value = v.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})\.(\d{3})(\d)/,'$1.$2.$3').replace(/\.(\d{3})(\d{1,2})$/,'.$1-$2');
+  el.value = v.length>10 ? v.replace(/(\d{2})(\d{5})(\d{0,4})/,'($1) $2-$3') : v.replace(/(\d{2})(\d{4})(\d{0,4})/,'($1) $2-$3');
+}
+// ── assinatura desenhada ──
+var ASS={ c:null, ctx:null, des:false, tracos:0, pts:0 };
+function iniciarAssinatura(){
+  var c=document.getElementById('f-ass'); if(!c || ASS.c) return; ASS.c=c;
+  var r=c.getBoundingClientRect(), dpr=window.devicePixelRatio||1;
+  c.width=Math.round(r.width*dpr); c.height=Math.round(r.height*dpr);
+  var x=c.getContext('2d'); x.scale(dpr,dpr); x.lineWidth=2.4; x.lineCap='round'; x.lineJoin='round'; x.strokeStyle='#0b2a6b'; ASS.ctx=x;
+  var pos=function(e){ var b=c.getBoundingClientRect(); return { x:e.clientX-b.left, y:e.clientY-b.top }; };
+  c.onpointerdown=function(e){ e.preventDefault(); c.setPointerCapture(e.pointerId); ASS.des=true; ASS.tracos++; var p=pos(e); x.beginPath(); x.moveTo(p.x,p.y); document.getElementById('f-ass-dica').style.display='none'; };
+  c.onpointermove=function(e){ if(!ASS.des) return; e.preventDefault(); var p=pos(e); x.lineTo(p.x,p.y); x.stroke(); ASS.pts++; };
+  c.onpointerup=c.onpointercancel=function(){ ASS.des=false; };
+}
+function limparAssinatura(){
+  if(!ASS.c) return; ASS.ctx.save(); ASS.ctx.setTransform(1,0,0,1,0,0); ASS.ctx.clearRect(0,0,ASS.c.width,ASS.c.height); ASS.ctx.restore();
+  ASS.tracos=0; ASS.pts=0; document.getElementById('f-ass-dica').style.display='block';
+}
+function imagemAssinatura(){
+  var c=ASS.c, w=600, h=Math.round(600*c.height/c.width);
+  var o=document.createElement('canvas'); o.width=w; o.height=h; var x=o.getContext('2d');
+  x.fillStyle='#fff'; x.fillRect(0,0,w,h); x.drawImage(c,0,0,w,h);
+  return o.toDataURL('image/png');
 }
 
 function mostrar(id){
@@ -194,6 +246,7 @@ async function carregar(){
     if(s.obs){ var ob=document.getElementById('c-obs'); ob.style.display='block'; ob.textContent='Observações: '+s.obs; }
     if(d.expira_em){ document.getElementById('c-validade').textContent='Este link é válido até '+new Date(d.expira_em).toLocaleDateString('pt-BR')+'.'; }
     mostrar('conteudo');
+    iniciarAssinatura();
   }catch(e){ indisponivel('Sem conexão','Não conseguimos carregar o orçamento. Verifique sua internet e tente de novo.'); }
 }
 
@@ -203,14 +256,21 @@ async function autorizar(){
   var erro=document.getElementById('f-erro');
   erro.style.display='none';
   var falha=function(m){ erro.textContent=m; erro.style.display='block'; };
-  if(nome.length<5 || nome.split(' ').length<2){ falha('Digite seu nome completo.'); return; }
-  if(cpf.length!==11){ falha('Digite o CPF completo (11 números).'); return; }
-  if(!cpfValido(cpf)){ falha('CPF inválido. Confira os números.'); return; }
+  var tel=document.getElementById('f-tel').value.replace(/\D/g,'');
+  var email=document.getElementById('f-email').value.trim();
+  var end=document.getElementById('f-end').value.trim();
+  if(!nomeValido(nome)){ falha('Digite seu nome completo (nome e sobrenome), sem abreviar.'); return; }
+  if(cpf.length===11 ? !cpfValido(cpf) : cpf.length===14 ? !cnpjValido(cpf) : true){ falha(cpf.length===14?'CNPJ inválido. Confira os números.':'CPF inválido. Confira os números.'); return; }
+  if(tel.length<10){ falha('Digite o WhatsApp com DDD.'); return; }
+  if(email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){ falha('E-mail inválido.'); return; }
+  if(end.length<10){ falha('Digite o endereço completo.'); return; }
   if(!document.getElementById('f-chk').checked){ falha('Marque a caixa confirmando que leu e autoriza o orçamento.'); return; }
+  if(ASS.tracos<1 || ASS.pts<15){ falha('Desenhe sua assinatura no quadro.'); return; }
+  var assinatura=imagemAssinatura();
   var btn=document.getElementById('f-btn');
   btn.disabled=true; btn.textContent='Registrando...';
   try{
-    var r=await fetch(FN_URL, { method:'POST', headers:HDRS, body: JSON.stringify({ token:token, nome:nome, cpf:cpf }) });
+    var r=await fetch(FN_URL, { method:'POST', headers:HDRS, body: JSON.stringify({ token:token, nome:nome, cpf:cpf, telefone:tel, email:email, endereco:end, assinatura:assinatura }) });
     var d=await r.json();
     if(r.ok && d.ok){ mostrar('sucesso'); return; }
     falha(d.error||'Não foi possível registrar. Tente de novo.');

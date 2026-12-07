@@ -4385,11 +4385,11 @@ async function renderAceiteInfo(o){
         var div=document.createElement('div');
         div.id='m-aceite-info';
         if(a.status==='autorizado'){
-            var cpfM=(a.aceito_cpf||'').replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.***.***-$4');
+            var _d=String(a.aceito_cpf||''); var cpfM=_d.length===14?_d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,'$1.$2.***/****-$5'):_d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.***.***-$4');
             var dh=new Date(a.aceito_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
             div.style.cssText='background:#e7f6ee;border:1px solid #1d7a4d;color:#15663f;border-radius:8px;padding:9px 12px;margin:2px 0 12px;font-size:12.5px;font-weight:600';
             var vAss=(a.snapshot&&a.snapshot.val!=null&&isFinite(Number(a.snapshot.val)))?(' · valor autorizado: <b>'+R$(Number(a.snapshot.val))+'</b>'):'';
-            div.innerHTML='✅ AUTORIZADO PELO CLIENTE · '+dh+' · CPF '+escH(cpfM)+' · IP '+escH(a.aceito_ip||'—')+' · '+escH(resumoAparelho(a.aceito_user_agent))
+            div.innerHTML='✅ AUTORIZADO PELO CLIENTE · '+dh+' · '+(_d.length===14?'CNPJ ':'CPF ')+escH(cpfM)+' · IP '+escH(a.aceito_ip||'—')+' · '+escH(resumoAparelho(a.aceito_user_agent))
                 +'<div style="margin-top:4px;font-size:13px">Assinado digitalmente por <b>'+escH(a.aceito_nome||'')+'</b>'+vAss+'</div>';
         } else if(a.status==='pendente'){
             var venceu = a.expira_em && new Date(a.expira_em)<new Date();
@@ -4873,7 +4873,7 @@ async function imprimirOrcamento(id, modelo){
     // busca a autorização digital (se houver) para carimbar no lugar da assinatura
     let ac = null;
     try {
-        const ra = await supa.from('aceites_orcamento').select('aceito_em,aceito_nome,aceito_cpf,aceito_ip,aceito_user_agent').eq('orcamento_id',o.id).eq('status','autorizado').order('aceito_em',{ascending:false}).limit(1);
+        const ra = await supa.from('aceites_orcamento').select('aceito_em,aceito_nome,aceito_cpf,aceito_ip,aceito_user_agent,aceito_assinatura_img').eq('orcamento_id',o.id).eq('status','autorizado').order('aceito_em',{ascending:false}).limit(1);
         ac = (ra.data||[])[0] || null;
     } catch(e){}
     // Respeita a seleção atual das caixinhas do modal (se o modal estiver aberto neste orçamento).
@@ -4898,9 +4898,11 @@ async function imprimirOrcamento(id, modelo){
                                      : '<tr><td colspan="4" class="vazio">— sem itens —</td></tr>';
     let assCliente = 'Autorização do cliente';
     if (ac) {
-        const cpfM = (ac.aceito_cpf||'').replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.***.***-$4');
+        const doc = String(ac.aceito_cpf||'');
+        const cpfM = doc.length===14 ? doc.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,'$1.$2.***/****-$5') : doc.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.***.***-$4');
         const dhA = new Date(ac.aceito_em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
-        assCliente = '<b>'+esc(ac.aceito_nome||'')+'</b><br><span style="font-size:8.5px;color:#333">Assinado digitalmente em '+dhA+'<br>CPF '+esc(cpfM)+' · IP '+esc(ac.aceito_ip||'—')+' · '+esc(resumoAparelho(ac.aceito_user_agent))+'</span>';
+        const imgAss = (ac.aceito_assinatura_img && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(ac.aceito_assinatura_img)) ? '<img src="'+ac.aceito_assinatura_img+'" alt="Assinatura" style="display:block;height:48px;margin:-54px auto 6px;mix-blend-mode:multiply">' : '';
+        assCliente = imgAss+'<b>'+esc(ac.aceito_nome||'')+'</b><br><span style="font-size:8.5px;color:#333">Assinado digitalmente em '+dhA+'<br>'+(doc.length===14?'CNPJ ':'CPF ')+esc(cpfM)+' · IP '+esc(ac.aceito_ip||'—')+' · '+esc(resumoAparelho(ac.aceito_user_agent))+'</span>';
     }
     const html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>'+esc(nomeArqOrc(o.num, o.cli))+'</title>'
       +'<style>'
@@ -4921,7 +4923,7 @@ async function imprimirOrcamento(id, modelo){
       +'.res .tot{border-top:1.5px solid #333;margin-top:5px;padding-top:6px;font-size:15px;font-weight:900}'
       +'.pg{margin-top:10px;background:#FBE7EA;border:1px solid #C8102E;border-radius:8px;padding:9px 12px;font-size:12px;color:#9E0C22;font-weight:700}'
       +'.obs{margin-top:11px;font-size:11px;background:#fafafa;border:1px solid #eee;border-radius:6px;padding:8px 10px;white-space:pre-wrap}'
-      +'.ass{margin-top:30px;display:flex;gap:40px}.ass .col{flex:1;text-align:center;border-top:1px solid #999;padding-top:5px;font-size:11px;color:#555}'
+      +'.ass{margin-top:'+(ac&&ac.aceito_assinatura_img?'66px':'30px')+';display:flex;gap:40px}.ass .col{flex:1;text-align:center;border-top:1px solid #999;padding-top:5px;font-size:11px;color:#555}'
       +'.rod{margin-top:16px;font-size:9.5px;color:#999;text-align:center}'
       +'@media print{body{padding:0}.tag,.pg{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'
       +'</style></head><body>'
