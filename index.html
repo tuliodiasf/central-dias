@@ -140,6 +140,14 @@ select{cursor:pointer}
 .tpanel{display:none;padding:20px 24px;overflow-y:auto;flex:1}.tpanel.on{display:block}
 
 .mfoot{padding:14px 24px;border-top:1px solid var(--border);display:flex;gap:10px;justify-content:flex-end;align-items:center}
+.acwrap{position:relative;margin-right:auto}
+.acmenu{display:none;position:absolute;bottom:calc(100% + 8px);left:0;min-width:250px;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:6px;z-index:50}
+.acmenu.on{display:block}
+.acmenu button{display:flex!important;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:10px 12px;font-size:14px;font-weight:600;color:#111;cursor:pointer;font-family:inherit}
+.acmenu button:hover{background:#f3f4f6}
+.acmenu button:disabled{opacity:.5;cursor:not-allowed}
+.acmenu .acsep{height:1px;background:var(--border);margin:6px 4px}
+.acmenu .acred{color:#b91c1c}
 
 /* ── FOLLOW-UP LOG ── */
 .fulog{max-height:260px;overflow-y:auto;margin-bottom:14px;border:1px solid var(--border);border-radius:8px;padding:12px}
@@ -1715,7 +1723,7 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0}
 <!-- ── FERRAMENTAS · ORÇAMENTO ── -->
 <div id="pg-ferr-orcamento" class="page">
     <div class="ph"><div><div class="ptitle">Novo Orçamento</div><div class="psub">monte o orçamento no padrão Dias e gere o PDF pro cliente</div></div></div>
-    <iframe src="gerador_orcamento_dias.html?v=20261206b" title="Orçamento Dias" style="width:100%;height:calc(100vh - 150px);min-height:640px;border:1px solid var(--border);border-radius:12px;background:#fff"></iframe>
+    <iframe src="gerador_orcamento_dias.html?v=20261206c" title="Orçamento Dias" style="width:100%;height:calc(100vh - 150px);min-height:640px;border:1px solid var(--border);border-radius:12px;background:#fff"></iframe>
 </div>
 
 </main>
@@ -1757,13 +1765,19 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0}
             <input type="file" id="file-up" style="display:none" accept=".pdf,.jpg,.jpeg,.png,.webp" onchange="uploadAnexo(this)">
         </div>
         <div class="mfoot">
-            <button class="btn bred bsm admin-only" style="margin-right:auto;display:none" onclick="excluir()">🗑️ Excluir</button>
-            <button id="m-btn-inativar" class="btn bsm naoadmin-only" style="margin-right:auto;display:none;background:#8a6d00;color:#fff" onclick="inativar()">🚫 Inativar</button>
-            <button id="m-btn-editar" class="btn bs" onclick="editarOrcamento()">✏️ Editar itens</button>
-            <button id="m-btn-link" class="btn bs" onclick="gerarLinkAutorizacao()">🔗 Link p/ cliente autorizar</button>
-            <button id="m-btn-termo" class="btn bs" onclick="abrirTermoMotor()">🔩 Termo de motor</button>
-            <button class="btn bs" onclick="imprimirOrcamento()">🖨️ Imprimir / PDF</button>
-            <button class="btn bs" onclick="relatorioMecanico()">🔧 Relatório do mecânico</button>
+            <div class="acwrap">
+                <button class="btn bs" id="m-btn-acoes" onclick="toggleAcMenu('m-acmenu', event)">☰ Ações ▾</button>
+                <div class="acmenu" id="m-acmenu" onclick="fecharAcMenus()">
+                    <button id="m-btn-editar" onclick="editarOrcamento()">✏️ Editar itens</button>
+                    <button id="m-btn-link" onclick="gerarLinkAutorizacao()">🔗 Link p/ cliente autorizar</button>
+                    <button id="m-btn-termo" onclick="abrirTermoMotor()">🔩 Termo de motor</button>
+                    <button onclick="imprimirOrcamento()">🖨️ Imprimir / PDF</button>
+                    <button onclick="relatorioMecanico()">🔧 Relatório do mecânico</button>
+                    <div class="acsep"></div>
+                    <button id="m-btn-inativar" class="naoadmin-only acred" style="display:none" onclick="inativar()">🚫 Inativar orçamento</button>
+                    <button class="admin-only acred" style="display:none" onclick="excluir()">🗑️ Excluir orçamento</button>
+                </div>
+            </div>
             <button id="m-btn-aprovar" class="btn" style="background:#1d7a4d;color:#fff" onclick="aprovarOrcamento()">✅ Aprovar orçamento</button>
             <button id="m-btn-salvar" class="btn bp" onclick="salvarModal()">
                 <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
@@ -4074,6 +4088,7 @@ let tabAtual = 0;
 
 function abrirModal(id) {
     cur = id;
+    fecharAcMenus();
     const o = db.orcs.find(x => x.id==id);
     if(!o) return;
     document.getElementById('m-title').textContent = `${o.num} · ${o.cli}`;
@@ -4980,7 +4995,7 @@ async function voltarDoGerador(id){
     if(id && db.orcs.find(function(x){ return x.id==id; })){ abrirModal(id); }
     else if(id){ toast('Orçamento não encontrado na lista (pode ter sido excluído).'); }
 }
-var GERADOR_SRC='gerador_orcamento_dias.html?v=20261206b';
+var GERADOR_SRC='gerador_orcamento_dias.html?v=20261206c';
 // Vigia da PRIMEIRA carga: se o iframe estático não carregou (tela cinza quebrada do print),
 // ou se o navegador está com uma versão antiga do gerador em cache (sem a ponte), recarrega.
 setTimeout(function(){ if(!__gerPronto) recarregarGerador(''); }, 10000);
@@ -5242,6 +5257,15 @@ async function inativar() {
 }
 
 // ═══ TOAST ═══
+// menu "Ações" (agrupa os botões secundários)
+function toggleAcMenu(id, ev){
+    if(ev) ev.stopPropagation();
+    var m=document.getElementById(id); if(!m) return;
+    var abrir=!m.classList.contains('on'); fecharAcMenus(); if(abrir) m.classList.add('on');
+}
+function fecharAcMenus(){ document.querySelectorAll('.acmenu.on').forEach(function(m){ m.classList.remove('on'); }); }
+document.addEventListener('click', function(e){ if(!e.target.closest('.acwrap')) fecharAcMenus(); });
+document.addEventListener('keydown', function(e){ if(e.key==='Escape') fecharAcMenus(); });
 function toast(msg) {
     const el = document.getElementById('toast');
     el.textContent = msg;

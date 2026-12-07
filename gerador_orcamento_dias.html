@@ -61,6 +61,12 @@
   .assin .nm{font-weight:700;color:var(--tinta);font-size:12px}
   .rpt-head{display:none}
   .acoes{display:flex;gap:10px;justify-content:center;margin:6px 0 28px;flex-wrap:wrap}
+  .acwrap{position:relative}
+  .acmenu{display:none;position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);min-width:270px;background:#fff;border:1px solid #e3e3e3;border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);padding:6px;z-index:50}
+  .acmenu.on{display:block}
+  .acmenu button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:11px 12px;font-size:14px;font-weight:700;color:#111;cursor:pointer;font-family:inherit}
+  .acmenu button:hover{background:#f3f4f6}
+  .acmenu .acsep{height:1px;background:#eee;margin:6px 4px}
   button.b{padding:11px 26px;border-radius:10px;font-size:14px;font-weight:800;letter-spacing:.03em;cursor:pointer;border:0}
   .b-print{background:var(--verm);color:#fff}
   .b-print:hover{background:var(--verm-d)}
@@ -257,12 +263,18 @@
   <div class="acoes no-print">
     <button class="b" id="btn-salvar" onclick="salvarOrcamento()" style="background:#1d7a4d;color:#fff">💾 Salvar orçamento</button>
     <button class="b" id="btn-aprovar" onclick="aprovarOrcamentoGer()" style="background:#0b3d25;color:#fff;border:2px solid #19d36a">✅ Aprovar orçamento</button>
-    <button class="b" id="btn-linkaut" onclick="gerarLinkAut()" style="background:#111;color:#fff">🔗 Link p/ cliente autorizar</button>
-    <button class="b" id="btn-termo" onclick="abrirTermoMotorCentral()" style="background:#5a3e1b;color:#fff">🔩 Termo de motor</button>
-    <button class="b b-print" onclick="imprimir()">🖨️ Gerar orçamento / PDF</button>
-    <button class="b" onclick="relatorioServico()" style="background:#1f6fd6;color:#fff">🔧 Relatório de serviço</button>
-    <button class="b" onclick="abrirCotacaoPecas()" style="background:#8a6d00;color:#fff">📝 Cotação de peças (rascunho)</button>
-    <button class="b" onclick="limparTudo()" style="background:#eee;color:#333">🗑️ Limpar tudo</button>
+    <div class="acwrap">
+      <button class="b" id="btn-acoes" onclick="toggleAcMenu(event)" style="background:#111;color:#fff">☰ Ações ▾</button>
+      <div class="acmenu" id="acmenu" onclick="fecharAcMenu()">
+        <button id="btn-linkaut" onclick="gerarLinkAut()">🔗 Link p/ cliente autorizar</button>
+        <button id="btn-termo" onclick="abrirTermoMotorCentral()">🔩 Termo de motor</button>
+        <button onclick="imprimir()">🖨️ Gerar orçamento / PDF</button>
+        <button onclick="relatorioServico()">🔧 Relatório de serviço</button>
+        <button onclick="abrirCotacaoPecas()">📝 Cotação de peças (rascunho)</button>
+        <div class="acsep"></div>
+        <button onclick="limparTudo()" style="color:#b91c1c">🗑️ Limpar tudo</button>
+      </div>
+    </div>
     <button class="b" id="btn-voltar" onclick="voltarResumo()" style="background:#fff;color:#111;border:2px solid #111;display:none">↩ Voltar ao resumo do orçamento</button>
   </div>
 </div>
@@ -879,6 +891,10 @@ function abrirTermoMotorCentral(){
   if(!window.EDIT_ID){ alert('Salve o orçamento primeiro (💾 Salvar orçamento). Depois gere o termo de motor.'); return; }
   avisaCentral({tipo:'dca-termo-motor', id:window.EDIT_ID});
 }
+function toggleAcMenu(ev){ if(ev) ev.stopPropagation(); var m=document.getElementById('acmenu'); if(m) m.classList.toggle('on'); }
+function fecharAcMenu(){ var m=document.getElementById('acmenu'); if(m) m.classList.remove('on'); }
+document.addEventListener('click', function(e){ if(!e.target.closest('.acwrap')) fecharAcMenu(); });
+document.addEventListener('keydown', function(e){ if(e.key==='Escape') fecharAcMenu(); });
 function voltarResumo(){
   avisaCentral({tipo:'dca-voltar-modal', id:window.EDIT_ID||null});
 }
