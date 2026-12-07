@@ -104,7 +104,7 @@ Deno.serve(async (req: Request) => {
           + (s.escopo_txt ? ' (' + s.escopo_txt + ')' : '')
           + (Number(a.valor) > 0 ? ' · Valor: ' + brl(Number(a.valor)) : '')
           + ' · em ' + agoraBR() + ' · Assinado por ' + nome + ' · CPF ' + mascCpf(cpf)
-          + ' · ' + aceitos.length + ' condições aceitas · aguardando registro do pagamento para liberar a desmontagem';
+          + ' · ' + aceitos.length + ' condições aceitas · ✅ LIBERADO PARA DESMONTAR' + (s.escopo_txt ? ': ' + s.escopo_txt : '');
         const entry = { data: agora.slice(0, 10), data_hora: agoraBR(), vend: 'SISTEMA', txt };
         await supa.rpc('orc_add_followup', { p_id: a.orcamento_id, p_entry: entry });
       } catch (_e) { /* assinatura já registrada; follow-up é reforço */ }

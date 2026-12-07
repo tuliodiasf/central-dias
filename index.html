@@ -4386,7 +4386,7 @@ async function renderAceiteInfo(o){
 }
 
 // ═══ TERMO DE DESMONTAGEM E DIAGNÓSTICO DE MOTOR (entrada + aditivo de ampliação) ═══
-// Regra: só desmonta com termo ASSINADO + pagamento REGISTRADO. Ampliou o escopo → para e gera aditivo.
+// Regra: só desmonta com termo ASSINADO (recebimento é conferido pelo time). Ampliou o escopo → para e gera aditivo.
 // Tabela termos_motor · Edge Function termo-motor · página pública termo-motor.html
 const TERMO_URL = 'https://central.diascentroautomotivo.com.br/termo-motor.html';
 const TERMO_VERSAO = 'TDM v1 · dez/2026';
@@ -4489,14 +4489,10 @@ function termoSituacao(lista){
     if(!ent) return null;
     var adit=vivos.filter(function(t){ return t.tipo==='aditivo'; }).pop();
     var venc=function(t){ return t.status==='pendente' && t.expira_em && new Date(t.expira_em)<new Date(); };
-    if(adit && !adit.pago_em){
-        if(adit.status==='pendente') return { cor:'amar', txt: venc(adit)?'⏸ AMPLIAÇÃO: link do aditivo EXPIROU. Gere um novo. NÃO desmontar além do autorizado.':'⏸ AMPLIAÇÃO aguardando assinatura do cliente. NÃO desmontar além do autorizado ('+(ent.snapshot.escopo_txt||'')+').' };
-        return { cor:'amar', txt:'⏸ AMPLIAÇÃO assinada, aguardando pagamento do complemento ('+R$(Number(adit.valor)||0)+'). NÃO desmontar além do autorizado.' };
-    }
+    if(adit && adit.status==='pendente') return { cor:'amar', txt: venc(adit)?'⏸ AMPLIAÇÃO: link do aditivo EXPIROU. Gere um novo. NÃO desmontar além do autorizado.':'⏸ AMPLIAÇÃO aguardando assinatura do cliente. NÃO desmontar além do autorizado ('+(ent.snapshot.escopo_txt||'')+').' };
     if(ent.status==='pendente') return { cor: venc(ent)?'verm':'amar', txt: venc(ent)?'🔩 Link do termo de motor EXPIROU. Gere um novo. NÃO iniciar a desmontagem.':'🔩 Termo de motor enviado, aguardando assinatura do cliente. NÃO iniciar a desmontagem.' };
-    if(!ent.pago_em) return { cor:'amar', txt:'🔩 Termo de motor ASSINADO por '+(ent.aceito_nome||'')+' · aguardando registro do pagamento ('+R$(Number(ent.valor)||0)+') para liberar.' };
-    var esc=(adit&&adit.pago_em)?adit.snapshot.escopo_txt:ent.snapshot.escopo_txt;
-    return { cor:'verde', txt:'✅ LIBERADO PARA DESMONTAR: '+(esc||'')+' · termo assinado e pagamento registrado'+((adit&&adit.pago_em)?' (com ampliação)':'') };
+    var ampliado = adit && adit.status==='assinado';
+    return { cor:'verde', txt:'✅ LIBERADO PARA DESMONTAR: '+((ampliado?adit.snapshot.escopo_txt:ent.snapshot.escopo_txt)||'')+' · termo assinado por '+(ent.aceito_nome||'o cliente')+(ampliado?' (com ampliação)':'') };
 }
 
 async function renderTermoInfo(o){
@@ -4536,8 +4532,7 @@ async function abrirTermoMotor(){
     if(!vivos.some(function(t){ return t.tipo==='entrada'; })) return termoForm('entrada', o, null);
     var stt=function(t){
         if(t.status==='pendente'){ var v=t.expira_em&&new Date(t.expira_em)<new Date(); return v?'<span style="color:#b91c1c">⚠ link expirado</span>':'<span style="color:#92600a">🔗 aguardando assinatura</span>'; }
-        if(t.status==='assinado' && !t.pago_em) return '<span style="color:#92600a">✍️ assinado · aguardando pagamento</span>';
-        if(t.status==='assinado') return '<span style="color:#15663f">✅ assinado e pago</span>';
+        if(t.status==='assinado') return '<span style="color:#15663f">✅ assinado</span>';
         return '<span style="color:#999">cancelado</span>';
     };
     var dh=function(x){ return x?new Date(x).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):''; };
@@ -4547,24 +4542,16 @@ async function abrirTermoMotor(){
             +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><b>'+(t.tipo==='aditivo'?'Aditivo de ampliação':'Termo de entrada')+'</b><span style="font-size:12px;font-weight:700">'+stt(t)+'</span></div>'
             +'<div style="font-size:12.5px;color:#555;margin-top:4px">'+escH(s.escopo_txt||'')+' · '+R$(Number(t.valor)||0)+' · gerado em '+dh(t.criado_em)+' por '+escH(t.criado_por||'')+'</div>';
         if(t.status==='assinado') h+='<div style="font-size:12.5px;color:#15663f;margin-top:4px">Assinado por <b>'+escH(t.aceito_nome||'')+'</b> em '+dh(t.aceito_em)+'</div>';
-        if(t.pago_em) h+='<div style="font-size:12.5px;color:#15663f">Pago '+R$(Number(t.pago_valor)||0)+(t.pago_forma?' ('+escH(t.pago_forma)+')':'')+' · registrado em '+dh(t.pago_em)+' por '+escH(t.pago_por||'')+'</div>';
         h+='<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px">';
         if(t.status==='pendente') h+='<button class="btn bs bsm" onclick="termoCopiarLink(\''+t.id+'\')">📋 Copiar link</button>';
         h+='<button class="btn bs bsm" onclick="window.open(TERMO_URL+\'?t='+t.token+'\',\'_blank\')">📄 '+(t.status==='assinado'?'Ver / imprimir termo':'Ver como o cliente vê')+'</button>';
-        if(t.status==='pendente' || (t.status==='assinado' && !t.pago_em)) h+='<button class="btn bsm" style="background:#fff;border:1px solid #b91c1c;color:#b91c1c" onclick="termoCancelar(\''+t.id+'\')">Cancelar</button>';
+        if(t.status==='pendente' || t.status==='assinado') h+='<button class="btn bsm" style="background:#fff;border:1px solid #b91c1c;color:#b91c1c" onclick="termoCancelar(\''+t.id+'\')">Cancelar</button>';
         h+='</div>';
-        if(t.status==='assinado' && !t.pago_em){
-            h+='<div style="background:#f7f7f8;border-radius:8px;padding:10px;margin-top:10px"><b style="font-size:12.5px">Registrar pagamento</b>'
-              +'<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">'
-              +'<input id="tm-pv-'+t.id+'" type="number" step="0.01" value="'+(Number(t.valor)||0)+'" style="'+_tmInp+';flex:1;min-width:110px;margin:0">'
-              +'<select id="tm-pf-'+t.id+'" style="'+_tmInp+';flex:1;min-width:110px;margin:0"><option>PIX</option><option>Cartão de crédito</option><option>Cartão de débito</option><option>Dinheiro</option><option>Transferência</option></select>'
-              +'<button class="btn bsm" style="background:#1d7a4d;color:#fff" onclick="termoPagar(\''+t.id+'\')">💰 Confirmar</button></div></div>';
-        }
         return h+'</div>';
     }).join('');
     var ent=vivos.filter(function(t){ return t.tipo==='entrada'; }).pop();
-    var aditAberto=vivos.some(function(t){ return t.tipo==='aditivo' && !t.pago_em; });
-    var podeAditivo = ent && ent.pago_em && !aditAberto;
+    var aditAberto=vivos.some(function(t){ return t.tipo==='aditivo' && t.status==='pendente'; });
+    var podeAditivo = ent && ent.status==='assinado' && !aditAberto;
     var sit=termoSituacao(lista);
     termoOverlay(
         '<div style="display:flex;justify-content:space-between;align-items:center"><div style="font-weight:800;font-size:16px">🔩 Termo de motor · Orçamento '+escH(o.num)+'</div><button onclick="termoFechar()" style="background:none;border:0;font-size:20px;cursor:pointer;color:#666">✕</button></div>'
@@ -4572,7 +4559,7 @@ async function abrirTermoMotor(){
         +cards
         +'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">'
         +(podeAditivo?'<button class="btn bp bsm" onclick="termoForm(\'aditivo\', null, \''+ent.id+'\')">➕ Ampliar diagnóstico (aditivo)</button>':'')
-        +(!ent.pago_em?'<button class="btn bs bsm" onclick="termoForm(\'entrada\')">🔁 Gerar novo termo de entrada</button>':'')
+        +(ent.status==='pendente'?'<button class="btn bs bsm" onclick="termoForm(\'entrada\')">🔁 Gerar novo termo de entrada</button>':'')
         +'<button class="btn bs bsm" onclick="abrirTermoMotor()">↻ Atualizar</button></div>'
         +(aditAberto?'<div style="font-size:12px;color:#7a5200;margin-top:8px">Há uma ampliação em aberto: o técnico não pode desmontar além do escopo já liberado.</div>':'')
     );
@@ -4641,7 +4628,7 @@ async function termoGerar(tipo, paiId){
     var pai=null;
     if(ad){
         var rp=await supa.from('termos_motor').select('*').eq('id',paiId).maybeSingle(); pai=rp.data;
-        if(!pai || !pai.pago_em) return erro('O termo de entrada precisa estar assinado e pago.');
+        if(!pai || pai.status!=='assinado') return erro('O termo de entrada precisa estar assinado.');
     }
     var btn=document.getElementById('tm-ger'); if(btn){ btn.disabled=true; btn.textContent='Gerando...'; }
     var d={ tipo:tipo, num:o.num, escopo_txt:escopo, valor:valor, prazo_dias:prazo, valor_remontagem:rem,
@@ -4665,7 +4652,7 @@ async function termoGerar(tipo, paiId){
         +(ad?' · encontrado: '+d.motivo:'')+(canc?' · '+canc+' link(s) anterior(es) cancelado(s)':'')+' · aguardando assinatura do cliente');
     var copiou=await termoCopiarMsg(o, tipo, valor, TERMO_URL+'?t='+token, validade);
     termoFechar(); renderTermoInfo(o);
-    alert((copiou?'Termo gerado e MENSAGEM COPIADA! ✅\n\nÉ só colar na conversa do WhatsApp com o cliente.':'Termo gerado! ✅\n\nCopie e envie ao cliente:\n\n'+TERMO_URL+'?t='+token)+'\n\nVálido até '+validade+'.\n\nLembrete: só desmontar depois de ASSINADO e com o PAGAMENTO registrado.');
+    alert((copiou?'Termo gerado e MENSAGEM COPIADA! ✅\n\nÉ só colar na conversa do WhatsApp com o cliente.':'Termo gerado! ✅\n\nCopie e envie ao cliente:\n\n'+TERMO_URL+'?t='+token)+'\n\nVálido até '+validade+'.\n\nLembrete: só desmontar depois que o cliente ASSINAR.');
 }
 
 async function termoCopiarMsg(o, tipo, valor, link, validade){
@@ -4680,21 +4667,6 @@ async function termoCopiarLink(id){
     var r=await supa.from('termos_motor').select('*').eq('id',id).maybeSingle(); var t=r.data; if(!t) return;
     var ok=await termoCopiarMsg(o, t.tipo, Number(t.valor)||0, TERMO_URL+'?t='+t.token, t.expira_em?new Date(t.expira_em).toLocaleDateString('pt-BR'):'');
     toast(ok?'✅ Mensagem com o link copiada!':'Link: '+TERMO_URL+'?t='+t.token);
-}
-
-async function termoPagar(id){
-    const o=db.orcs.find(x=>x.id==cur); if(!o) return;
-    var v=Math.round((parseFloat(document.getElementById('tm-pv-'+id).value)||0)*100)/100;
-    var f=document.getElementById('tm-pf-'+id).value;
-    if(v<=0){ alert('Informe o valor recebido.'); return; }
-    if(!confirm('Confirmar o recebimento de '+R$(v)+' ('+f+')?\n\nCom isso o técnico fica LIBERADO para desmontar.')) return;
-    var r=await supa.rpc('termo_motor_registrar_pagamento',{ p_id:id, p_valor:v, p_forma:f });
-    if(r.error){ alert('Não foi possível registrar: '+(r.error.message||'')); return; }
-    var rt=await supa.from('termos_motor').select('tipo,snapshot').eq('id',id).maybeSingle();
-    var t=rt.data||{};
-    await termoFollowup(o, '💰 Pagamento de '+R$(v)+' ('+f+') registrado para o '+(t.tipo==='aditivo'?'aditivo de ampliação':'termo de desmontagem')+' · ✅ LIBERADO PARA DESMONTAR: '+((t.snapshot&&t.snapshot.escopo_txt)||''));
-    toast('✅ Pagamento registrado. Desmontagem liberada!');
-    renderTermoInfo(o); abrirTermoMotor();
 }
 
 async function termoCancelar(id){
