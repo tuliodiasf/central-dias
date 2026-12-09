@@ -1032,6 +1032,8 @@ async function abrirThread(f){
    ${cvCompositor(f,data)}`;
   if((($('cv-filt-q')||{}).value||'').trim())cvFiltro();
   cvCarregarMidias();
+  { const ult=[...(data||[])].reverse().find(x=>x.tipo!=='falhou'); window._cvAuto=window._cvAuto||{};
+    if(!ig && ult && ult.direcao==='in' && cvJanela(data).aberta && $('cv-txt') && window._cvAuto[f]!==ult.id){ window._cvAuto[f]=ult.id; cvSugerir(f,true,true); } }
   const bx=$('cv-msgs'); if(bx){const mk=bx.querySelector('mark'); bx.scrollTop=mk?Math.max(0,mk.offsetTop-bx.offsetTop-120):bx.scrollHeight;}
 }
 
@@ -1105,18 +1107,23 @@ async function cvFiltro(){const q=(($('cv-filt-q')||{}).value||'').trim(),out=$(
 function cvCopilotoBox(f,aberta){return `<div style="margin-top:8px;padding:10px 12px;border-radius:8px;background:#f5f3ff;border:1px solid #ddd6fe">
   <div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><button id="cv-ia" class="btn bs bsm" style="border-color:#a78bfa;color:#5b21b6" onclick="cvSugerir('${esc(f)}',${aberta})">✨ Sugerir resposta</button><input id="cv-ia-inst" placeholder="Orientação opcional (ex.: oferecer quinta às 8h)" style="flex:1;min-width:180px;border:1px solid #ddd6fe;border-radius:8px;padding:6px 10px;font:inherit;font-size:13px"></div>
   <div id="cv-ia-out"></div></div>`;}
-async function cvSugerir(f,aberta){const b=$('cv-ia'),out=$('cv-ia-out');if(!b||b.disabled)return;
-  b.disabled=true;b.textContent='Pensando...';out.innerHTML='';
+async function cvSugerir(f,aberta,auto){const b=$('cv-ia'),out=$('cv-ia-out');if(!b||b.disabled)return;
+  b.disabled=true;b.textContent=auto?'Preparando sugestão...':'Pensando...';out.innerHTML='';
   try{const {data,error}=await supa.functions.invoke('crm-copiloto',{body:{fone:f,instrucao:($('cv-ia-inst')||{}).value||''}});
     let msg=data&&data.erro;if(error&&!msg){try{const r=await error.context.json();msg=r.erro;}catch(e){msg=error.message;}}
     if(msg||!data||!data.sugestao){out.innerHTML=`<div class="red-t" style="font-size:13px;margin-top:6px">${esc(msg||'Sem sugestão. Tente de novo.')}</div>`;return;}
-    window._cvSug=data.sugestao;
-    out.innerHTML=`<div style="background:#fff;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:13.5px;white-space:pre-wrap">${esc(data.sugestao)}</div>${data.nota?`<div style="background:#fef9c3;border:1px solid #fde047;border-radius:8px;padding:6px 10px;margin-top:6px;font-size:12.5px;color:#713f12"><b>Nota interna (não vai pro cliente):</b> ${esc(data.nota)}</div>`:''}<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="btn bp bsm" onclick="navigator.clipboard.writeText(window._cvSug);toast('Copiado. Cole no WhatsApp.')">Copiar</button>${aberta?`<button class="btn bs bsm" onclick="const t=$('cv-txt');if(t){t.value=window._cvSug;t.focus();}">Usar na caixa de envio</button>`:''}<span class="muted" style="font-size:12px">Revise antes de mandar. A IA não envia nada sozinha.</span></div>`;
+    window._cvSug=data.sugestao; window._cvSugFone=f;
+    { const t=$('cv-txt'); if(auto && t && !t.value.trim() && window._cvSugFone===f){ t.value=data.sugestao; t.style.borderColor='#a78bfa'; t.style.background='#faf5ff'; } }
+    out.innerHTML=(auto?`<div style="font-size:12px;color:#5b21b6;margin-top:6px"><b>✨ Sugestão já está na caixa de envio.</b> Revise, ajuste se precisar e clique em Enviar.</div>`:'')+`<div style="background:#fff;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:13.5px;white-space:pre-wrap">${esc(data.sugestao)}</div>${data.nota?`<div style="background:#fef9c3;border:1px solid #fde047;border-radius:8px;padding:6px 10px;margin-top:6px;font-size:12.5px;color:#713f12"><b>Nota interna (não vai pro cliente):</b> ${esc(data.nota)}</div>`:''}<div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button class="btn bp bsm" onclick="navigator.clipboard.writeText(window._cvSug);toast('Copiado. Cole no WhatsApp.')">Copiar</button>${aberta?`<button class="btn bs bsm" onclick="const t=$('cv-txt');if(t){t.value=window._cvSug;t.focus();}">Usar na caixa de envio</button>`:''}<span class="muted" style="font-size:12px">Revise antes de mandar. A IA não envia nada sozinha.</span></div>`;
   }catch(e){out.innerHTML=`<div class="red-t" style="font-size:13px;margin-top:6px">Erro: ${esc(e.message)}</div>`;}
   finally{b.disabled=false;b.textContent='✨ Sugerir de novo';}
 }
 async function cvEnviar(f){const t=$('cv-txt'),b=$('cv-env');if(!t||!t.value.trim()||b.disabled)return;
   const texto=t.value.trim();b.disabled=true;b.textContent='Enviando...';
+  try{ const c=CV.lista.find(x=>x.fone===f); const lid=c&&c.lead&&c.lead.id; const sug=(window._cvSugFone===f&&window._cvSug)?String(window._cvSug).trim():'';
+    const uso=sug?(texto===sug?'igual':'editado'):'sem_sugestao';
+    if(lid) supa.from('crm_eventos').insert({lead_id:lid,tipo:'copiloto_uso',detalhe:uso+' · '+texto.slice(0,200),autor:U.email}).then(()=>{});
+    window._cvSug=''; }catch(e){}
   try{const {data,error}=await supa.functions.invoke('whatsapp-enviar',{body:{fone:f,texto}});
     let msg=data&&data.erro;if(error&&!msg){try{const r=await error.context.json();msg=r.erro;}catch(e){msg=error.message;}}
     if(msg||!data||!data.ok){toast(msg||'Não enviou. Tente de novo.');await abrirThread(f);return;}
