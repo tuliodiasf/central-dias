@@ -965,13 +965,15 @@ function porAnuncio(ini,fim){
     const ls=LEADS.filter(l=>l.anuncio_id===id&&inP(l.criado_em)&&!l.recorrente);
     const gan=LEADS.filter(l=>l.anuncio_id===id&&l.etapa==='ganho'&&inP(l.ganho_em));
     const tit=a.anuncio_nome||(ls.find(l=>l.anuncio_titulo)||{}).anuncio_titulo||id;
-    return {id,tit,camp:a.campanha_nome||'campanha ainda não identificada',gasto:c.reduce((s,x)=>s+Number(x.gasto||0),0),conv:c.reduce((s,x)=>s+Number(x.conversas_meta||0),0),leads:ls.length,gan:gan.length,fat:gan.reduce((s,l)=>s+Number(l.os_valor||0),0)};
+    const cc=CAMPS.find(k=>(k.ids_externos||[]).includes(a.campanha_id)||(k.ids_externos||[]).includes(id));
+    const viaSite=cc?LEADS.filter(l=>l.campanha===cc.codigo&&!l.anuncio_id&&!l.recorrente&&inP(l.criado_em)).length:0;
+    return {id,tit,camp:a.campanha_nome||'campanha ainda não identificada',cod:cc?cc.codigo:'',viaSite,gasto:c.reduce((s,x)=>s+Number(x.gasto||0),0),conv:c.reduce((s,x)=>s+Number(x.conversas_meta||0),0),leads:ls.length,gan:gan.length,fat:gan.reduce((s,l)=>s+Number(l.os_valor||0),0)};
   }).sort((a,b)=>b.gasto-a.gasto||b.leads-a.leads);
   return `<div class="card" style="margin-bottom:14px"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Meta por anúncio</h3><span class="muted" style="font-size:12px">"Conversas no Meta" é o que o Meta cobra; "Leads no CRM" é o que chegou de verdade no WhatsApp</span></div>
    <div class="scroll-x"><table style="min-width:900px;margin-top:10px"><thead><tr><th>Anúncio</th><th class="num">Investido</th><th class="num">Conversas no Meta</th><th class="num">Leads no CRM</th><th class="num">CPL real</th><th class="num">Ganhos</th><th class="num">Faturamento</th><th class="num">ROAS</th></tr></thead><tbody>
-   ${R.map(r=>{const ro=r.gasto?r.fat/r.gasto:0, dif=r.conv&&r.leads<r.conv*0.7;return `<tr><td><b>${esc(r.tit)}</b><div class="muted" style="font-size:11.5px">${esc(r.camp)}</div></td>
+   ${R.map(r=>{const ro=r.gasto?r.fat/r.gasto:0, dif=!r.viaSite&&r.conv&&r.leads<r.conv*0.7;return `<tr><td><b>${esc(r.tit)}</b><div class="muted" style="font-size:11.5px">${r.cod?'<b>'+esc(r.cod)+'</b> · ':''}${esc(r.camp)}</div></td>
      <td class="num">${r.gasto?brl(r.gasto):'-'}</td><td class="num">${r.conv||'-'}</td>
-     <td class="num"><b${dif?' style="color:#cc0000" title="Chegou bem menos lead do que o Meta contou"':''}>${r.leads}</b></td>
+     <td class="num"><b${dif?' style="color:#cc0000" title="Chegou bem menos lead do que o Meta contou"':''}>${r.leads}</b>${r.viaSite?`<div class="muted" style="font-size:11px">+${r.viaSite} pelo site na campanha ${esc(r.cod)}</div>`:''}</td>
      <td class="num">${r.gasto&&r.leads?brl(r.gasto/r.leads):'-'}</td><td class="num">${r.gan||'0'}</td><td class="num">${r.fat?brl(r.fat):'-'}</td>
      <td class="num" style="font-weight:800;color:${ro>=3?'#16a34a':ro>0?'#b45309':'#cc0000'}">${r.gasto?ro.toFixed(1).replace('.',',')+'x':'-'}</td></tr>`;}).join('')}
    </tbody></table></div></div>`;
