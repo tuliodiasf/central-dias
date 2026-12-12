@@ -243,7 +243,7 @@ const NOMES={'tulio@diascentroautomotivo.com.br':'Túlio','tulio.diasf@gmail.com
 const ETAPAS=[['triagem','Triagem'],['novo','Novo Lead'],['atendimento','Em atendimento'],['orcamento','Orçamento Enviado'],['agendado','Agendado']];
 const ETAPA_LBL={triagem:'Triagem',novo:'Novo Lead',atendimento:'Em atendimento',orcamento:'Orçamento Enviado',agendado:'Agendado',ganho:'Ganho',perdido:'Perdido',nutricao:'Nutrição',ignorado:'Ignorado'};
 let U=null, EH_GESTOR=false;
-let LEADS=[], CAMPS=[], CFG={}, IGN=[], CUSTOS=[], MSGS=[];
+let LEADS=[], CAMPS=[], CFG={}, IGN=[], CUSTOS=[], MSGS=[], ANUNCIOS=[], CUSTOS_AD=[], SAUDE=null;
 let fichaId=null, kView='quadro';
 
 /* ═══ UTIL ═══ */
@@ -319,8 +319,13 @@ async function carregarLeads(){
 }
 async function carregarCustos(){
   const d=new Date(); d.setDate(d.getDate()-400);
-  const {data}=await supa.from('crm_custos').select('*').gte('dia',d.toISOString().slice(0,10));
-  CUSTOS=data||[]; if($('p-painel').classList.contains('on'))renderPainel();
+  const ini=d.toISOString().slice(0,10);
+  const r=await Promise.all([supa.from('crm_custos').select('*').gte('dia',ini),
+    supa.from('crm_anuncios').select('*'),
+    supa.from('crm_custos_anuncio').select('*').gte('dia',ini),
+    supa.rpc('crm_saude_dados')]);
+  CUSTOS=r[0].data||[]; ANUNCIOS=r[1].data||[]; CUSTOS_AD=r[2].data||[]; SAUDE=r[3].data||null;
+  if($('p-painel').classList.contains('on'))renderPainel();
 }
 function renderTudo(){renderKanban();contarCal();if($('p-calendario').classList.contains('on'))renderCal();if($('p-painel').classList.contains('on'))renderPainel();if($('p-config').classList.contains('on'))renderConfig();if($('p-conversas').classList.contains('on'))renderConversas();}
 function ir(p){
@@ -932,6 +937,45 @@ function diaADia(ini,fim,canal,camps){
    </tbody></table></div>
    <div class="muted" style="font-size:12px;margin-top:6px">O custo do dia chega do Google e do Meta ao longo do dia seguinte, então o investimento de hoje pode aparecer parcial.</div></div>`;
 }
+/* saúde dos dados: avisa quando o custo do Meta ou do Google parou de chegar */
+function saudeDados(ini,fim){
+  const S=SAUDE||{}, ontem=ymd(new Date(Date.now()-86400000));
+  const fmt=k=>{if(!k)return 'nunca';const [a,b,c]=String(k).split('-');return c+'/'+b;};
+  const item=(nome,ate)=>{const ok=ate&&ate>=ontem;return `<span style="display:inline-flex;align-items:center;gap:6px;margin-right:16px"><i style="width:9px;height:9px;border-radius:50%;background:${ok?'#16a34a':'#cc0000'};display:inline-block"></i><b>${nome}</b> custo até ${fmt(ate)}${ok?'':' <b style="color:#cc0000">· parado</b>'}</span>`;};
+  const inP=d=>d&&new Date(d)>=ini&&new Date(d)<fim;
+  const novos=LEADS.filter(l=>inP(l.criado_em)&&!l.recorrente&&l.origem!=='base'&&l.origem!=='nutricao');
+  const semOrig=novos.filter(l=>l.origem==='triagem'||l.campanha==='M'||l.campanha==='G');
+  const pct=novos.length?Math.round(semOrig.length/novos.length*100):0;
+  const parado=!(S.meta_custo_ate>=ontem)||!(S.google_custo_ate>=ontem);
+  const erro=S.ultimo_erro&&S.ultimo_erro.msg?`<div style="margin-top:6px;font-size:12px">Último erro do robô (${new Date(S.ultimo_erro.em).toLocaleString('pt-BR')}): ${esc(S.ultimo_erro.msg)}</div>`:'';
+  return `<div class="alerta" style="${parado||pct>25?'':'background:#f0fdf4;border-color:#bbf7d0;color:#14532d'}">
+    <div><b>Saúde dos dados</b> &nbsp; ${item('Meta',S.meta_custo_ate)}${item('Google',S.google_custo_ate)}
+    <span style="display:inline-flex;align-items:center;gap:6px"><i style="width:9px;height:9px;border-radius:50%;background:${pct>25?'#cc0000':pct>10?'#d97706':'#16a34a'};display:inline-block"></i><b>${pct}%</b> dos leads novos sem origem certa (${semOrig.length} de ${novos.length})</span></div>
+    ${parado?'<div style="margin-top:6px;font-size:12.5px">Com o custo parado, investido, CPL e ROAS ficam errados no período. Peça ao Claude para verificar o robô de custos.</div>':''}${erro}</div>`;
+}
+/* resultado por anúncio do Meta: o que o Meta diz que gerou x o que chegou de verdade no CRM */
+function porAnuncio(ini,fim){
+  const iso=d=>d.toISOString().slice(0,10), i0=iso(ini), f0=iso(fim);
+  const cs=CUSTOS_AD.filter(x=>x.dia>=i0&&x.dia<f0);
+  const inP=d=>d&&new Date(d)>=ini&&new Date(d)<fim;
+  const ids=new Set(cs.map(x=>x.anuncio_id)); LEADS.forEach(l=>{if(l.anuncio_id&&inP(l.criado_em))ids.add(l.anuncio_id);});
+  if(!ids.size)return '';
+  const R=[...ids].map(id=>{
+    const a=ANUNCIOS.find(x=>x.anuncio_id===id)||{}, c=cs.filter(x=>x.anuncio_id===id);
+    const ls=LEADS.filter(l=>l.anuncio_id===id&&inP(l.criado_em)&&!l.recorrente);
+    const gan=LEADS.filter(l=>l.anuncio_id===id&&l.etapa==='ganho'&&inP(l.ganho_em));
+    const tit=a.anuncio_nome||(ls.find(l=>l.anuncio_titulo)||{}).anuncio_titulo||id;
+    return {id,tit,camp:a.campanha_nome||'campanha ainda não identificada',gasto:c.reduce((s,x)=>s+Number(x.gasto||0),0),conv:c.reduce((s,x)=>s+Number(x.conversas_meta||0),0),leads:ls.length,gan:gan.length,fat:gan.reduce((s,l)=>s+Number(l.os_valor||0),0)};
+  }).sort((a,b)=>b.gasto-a.gasto||b.leads-a.leads);
+  return `<div class="card" style="margin-bottom:14px"><div class="row" style="justify-content:space-between"><h3 style="margin:0">Meta por anúncio</h3><span class="muted" style="font-size:12px">"Conversas no Meta" é o que o Meta cobra; "Leads no CRM" é o que chegou de verdade no WhatsApp</span></div>
+   <div class="scroll-x"><table style="min-width:900px;margin-top:10px"><thead><tr><th>Anúncio</th><th class="num">Investido</th><th class="num">Conversas no Meta</th><th class="num">Leads no CRM</th><th class="num">CPL real</th><th class="num">Ganhos</th><th class="num">Faturamento</th><th class="num">ROAS</th></tr></thead><tbody>
+   ${R.map(r=>{const ro=r.gasto?r.fat/r.gasto:0, dif=r.conv&&r.leads<r.conv*0.7;return `<tr><td><b>${esc(r.tit)}</b><div class="muted" style="font-size:11.5px">${esc(r.camp)}</div></td>
+     <td class="num">${r.gasto?brl(r.gasto):'-'}</td><td class="num">${r.conv||'-'}</td>
+     <td class="num"><b${dif?' style="color:#cc0000" title="Chegou bem menos lead do que o Meta contou"':''}>${r.leads}</b></td>
+     <td class="num">${r.gasto&&r.leads?brl(r.gasto/r.leads):'-'}</td><td class="num">${r.gan||'0'}</td><td class="num">${r.fat?brl(r.fat):'-'}</td>
+     <td class="num" style="font-weight:800;color:${ro>=3?'#16a34a':ro>0?'#b45309':'#cc0000'}">${r.gasto?ro.toFixed(1).replace('.',',')+'x':'-'}</td></tr>`;}).join('')}
+   </tbody></table></div></div>`;
+}
 function renderPainel(){
   const [ini,fim]=periodo(), canal=$('pn-canal').value;
   const iso=d=>d.toISOString().slice(0,10);
@@ -954,7 +998,7 @@ function renderPainel(){
   const recP=fora.filter(l=>l.recorrente), recG=LEADS.filter(l=>l.recorrente&&l.etapa==='ganho'&&inP(l.ganho_em)), recFat=recG.reduce((s,l)=>s+Number(l.os_valor||0),0);
   const recAg=LEADS.filter(l=>l.recorrente&&l.agendado_para&&inP(l.agendado_para)), recCompareceu=recAg.filter(l=>l.etapa==='ganho'||l.os_numero).length;
   const todosG=LEADS.filter(l=>l.etapa==='ganho'&&inP(l.ganho_em)), fatTodos=todosG.reduce((s,l)=>s+Number(l.os_valor||0),0);
-  $('painel').innerHTML=`${temCusto?'':'<div class="alerta" style="background:#fff7eb;border-color:#f0d29a;color:#6b4a00">O custo do Google e do Meta ainda não está conectado. Leads, ganhos e faturamento já funcionam; investimento, CPL, CAC e ROAS aparecem quando a conexão for feita.</div>'}
+  $('painel').innerHTML=`${saudeDados(ini,fim)}
   <div class="mets pn">
     <div class="met"><div class="l">Investido</div><div class="v">${temCusto?brl(gasto):'-'}</div><div class="s">Google + Meta</div></div>
     <div class="met"><div class="l">Leads de tráfego</div><div class="v">${leadsP.length}</div><div class="s">só com código de campanha</div></div>
@@ -970,6 +1014,7 @@ function renderPainel(){
   ${rows.map(r=>{const ro=r.gasto?r.fat/r.gasto:0;return `<tr><td><span class="badge ${r.c.canal==='google'?'b-google':r.c.canal==='meta'?'b-meta':'b-gray'}">${r.c.canal==='google'?'Google':r.c.canal==='meta'?'Meta':'Outro'}</span> <b>${esc(r.c.nome)}</b></td><td><b>${esc(r.c.codigo)}</b></td><td class="num">${temCusto?brl(r.gasto):'-'}</td><td class="num">${r.leads}</td><td class="num">${temCusto&&r.leads?brl(r.gasto/r.leads):'-'}</td><td class="num">${r.ganhos}</td><td class="num">${brl(r.fat)}</td><td class="num" style="font-weight:800;color:${ro>=3?'#16a34a':ro>0?'#b45309':'#cc0000'}">${temCusto&&r.gasto?ro.toFixed(1).replace('.',',')+'x':'-'}</td></tr>`;}).join('')||'<tr><td colspan="8" class="empty">Cadastre as campanhas em Configurações.</td></tr>'}
   ${semVinculo>0?`<tr><td colspan="2" class="muted">Gasto de campanhas sem código vinculado</td><td class="num">${brl(semVinculo)}</td><td colspan="5" class="muted">vincule o ID da campanha em Configurações</td></tr>`:''}
   </tbody></table></div></div>
+  ${canal==='google'?'':porAnuncio(ini,fim)}
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
     <div class="card"><h3>Funil dos leads de tráfego</h3>${fun.map(f=>{const p=leadsP.length?Math.round(f[1]/leadsP.length*100):0;return `<div style="margin-bottom:10px"><div class="row" style="justify-content:space-between"><span>${f[0]}</span><b>${f[1]} <span class="muted">· ${p}%</span></b></div><div class="bar"><i style="width:${p}%;background:#111"></i></div></div>`;}).join('')}</div>
     <div class="card"><h3>Por que perdemos (${perd.length})</h3>${barras(contar(perd,l=>l.motivo_perda),'#cc0000')}</div>
