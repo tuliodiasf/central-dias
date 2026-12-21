@@ -884,7 +884,7 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0}
     </nav>
     <div class="sb-user">
         <div class="sb-av" id="sb-av">·</div>
-        <div class="sb-who"><div id="user-info"></div><div id="app-versao">versão 2026-12-03 · relatório com valores</div></div>
+        <div class="sb-who"><div id="user-info"></div><div id="app-versao">versão 2026-12-21 · gerente Jean</div></div>
         <button class="sb-ic" onclick="abrirTrocarSenha()" title="Trocar senha" aria-label="Trocar senha"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg></button>
         <button class="sb-ic" onclick="logout()" title="Sair" aria-label="Sair"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg></button>
     </div>
@@ -1836,6 +1836,7 @@ const USUARIOS = {
     'vendas03@diascentroautomotivo.com.br': 'RAPHAEL SOUSA RODRIGUES', // usuário do Raphael (desligado nov/2026), bloqueado em 03/12/2026
     'joseneto@diascentroautomotivo.com.br': 'JOSE CARDOSO VIEIRA NETO',
     'oficina@diascentroautomotivo.com.br':  'DENIS CECICILIO',
+    'gerencia@diascentroautomotivo.com.br': 'JEAN CARLO SANTOS MACHADO', // gerente geral desde 21/12/2026
     'compras@diascentroautomotivo.com.br':  'BRUNO LEANDRO SILVA COSTA',
     'keyla@diascentroautomotivo.com.br':    'KEYLA',
     'caio@diascentroautomotivo.com.br':     'CAIO FILIPE VILELA SILVA',
@@ -2451,7 +2452,7 @@ supa.auth.onAuthStateChange(async (event, session) => {
 
 // ═══ PAPÉIS DE ACESSO ═══
 // 03/12/2026: José Neto saiu da gerência e virou vendedor (não é mais gestor)
-const GESTORES = ['tulio@diascentroautomotivo.com.br','tulio.diasf@gmail.com','oficina@diascentroautomotivo.com.br','keyla@diascentroautomotivo.com.br'];
+const GESTORES = ['tulio@diascentroautomotivo.com.br','tulio.diasf@gmail.com','oficina@diascentroautomotivo.com.br','keyla@diascentroautomotivo.com.br','gerencia@diascentroautomotivo.com.br'];
 // Acesso ao módulo RH sem ser gestor geral (Marina lança vales e anexa NF) — manter alinhado com public.is_rh() no banco
 const RH_EXTRAS = ['fiscal@diascentroautomotivo.com.br'];
 // Acesso ao CRM Dias sem ser gestor (Samille) — manter alinhado com public.is_crm() no banco
