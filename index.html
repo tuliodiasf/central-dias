@@ -845,6 +845,10 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0}
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M13 7a4 4 0 11-8 0 4 4 0 018 0zM23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
             RH
         </div>
+        <div class="ni" id="ni-check" onclick="go('check')" style="display:none">
+            <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 012-2h2a2 2 0 012 2v0a2 2 0 01-2 2h-2a2 2 0 01-2-2zM9 14l2 2 4-4"/></svg>
+            Check Dias
+        </div>
         <div class="nav-sep gestor-only"></div>
         <div class="topic gestor-only" data-sub="sub-adm" onclick="toggleTopic(this,'sub-adm')">
             <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" stroke-width="2"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.4 13a1.7 1.7 0 00.3 1.9l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.9-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.9.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.9 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.9l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.9.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.9-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.9V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
@@ -1714,6 +1718,11 @@ hr{border:none;border-top:1px solid var(--border);margin:14px 0}
     <iframe id="crm-frame" data-src="crm.html?v=20261117h" title="CRM Dias" style="width:100%;height:calc(100vh - 60px);min-height:640px;border:1px solid var(--border);border-radius:12px;background:#f0f4f8"></iframe>
 </div>
 
+<!-- ── CHECK DIAS · pátio e checklist (arquivo próprio em check/; acesso de verdade é a lista chk_membros no banco) ── -->
+<div id="pg-check" class="page">
+    <iframe id="check-frame" data-src="check/index.html?embed=1&v=20261222" title="Check Dias" allow="camera; microphone; clipboard-write" style="width:100%;height:calc(100vh - 60px);min-height:640px;border:1px solid var(--border);border-radius:12px;background:#eef1f5"></iframe>
+</div>
+
 <!-- ── RH · PESSOAS (só gestor; dados protegidos por RLS no banco) ── -->
 <div id="pg-rh" class="page">
     <div class="ph"><div><div class="ptitle">RH — Gestão de Pessoas</div><div class="psub">funcionários, vales e adiantamentos, férias, folgas, 13º, comissões e notas fiscais · acesso restrito</div></div></div>
@@ -2460,6 +2469,7 @@ const CRM_EXTRAS = ['contato@diascentroautomotivo.com.br','samille@diascentroaut
 // exclusão permanente: só o Tulio. Os demais usam "Inativar" com justificativa.
 const ADMIN_EXCLUIR = ['tulio@diascentroautomotivo.com.br','tulio.diasf@gmail.com'];
 const ehAdmin = () => ADMIN_EXCLUIR.includes((usuarioLogado?.email||'').toLowerCase());
+const CHECK_LIBERADOS = ['tulio@diascentroautomotivo.com.br'];
 function aplicarPapel(email) {
     const ehGestor = GESTORES.includes((email||'').toLowerCase());
     document.querySelectorAll('.gestor-only').forEach(el => { el.style.display = ehGestor ? 'flex' : 'none'; });
@@ -2473,6 +2483,11 @@ function aplicarPapel(email) {
     const ehCRM = ehGestor || CRM_EXTRAS.includes((email||'').toLowerCase());
     const niCrm = document.getElementById('ni-crm');
     if (niCrm) niCrm.style.display = ehCRM ? 'flex' : 'none';
+    // Check Dias: liberação gradual. Quem não está nesta lista nem vê o item (e o banco barra de qualquer forma).
+    const ehCheck = CHECK_LIBERADOS.includes((email||'').toLowerCase());
+    const niCheck = document.getElementById('ni-check');
+    if (niCheck) niCheck.style.display = ehCheck ? 'flex' : 'none';
+    if (!ehCheck && document.querySelector('.page.active')?.id === 'pg-check') go('home');
     const hcCrm = document.getElementById('hcard-crm');
     if (hcCrm) hcCrm.style.display = ehCRM ? 'flex' : 'none';
     const hcRh = document.getElementById('hcard-rh');
@@ -3280,6 +3295,10 @@ function go(pg) {
     if (pg==='crm') { // CRM Dias em iframe, carrega na 1ª abertura (sessão já está no localStorage)
         var _cf=document.getElementById('crm-frame');
         if(_cf&&!_cf.getAttribute('src')) _cf.setAttribute('src',_cf.getAttribute('data-src'));
+    }
+    if (pg==='check') { // Check Dias em iframe, carrega na 1ª abertura (usa a mesma sessão da Central)
+        var _kf=document.getElementById('check-frame');
+        if(_kf&&!_kf.getAttribute('src')) _kf.setAttribute('src',_kf.getAttribute('data-src'));
     }
     if (pg==='rh') { // iframe do RH só carrega depois do login, na 1ª abertura (sessão já existe no localStorage)
         var _rf=document.getElementById('rh-frame');

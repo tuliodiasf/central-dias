@@ -10,6 +10,7 @@ Histórico e volta de versão: pelo próprio GitHub / painel de deploys.
 |---|---|
 | index.html | Central (menu, orçamentos, CRM, dashboards) |
 | rh.html | Módulo RH (iframe) |
+| check/ | Check Dias: pátio e checklist (iframe na Central e app instalado no celular). Gerado por `supabase/check-src/build.sh` a partir do código em `supabase/check-src/src/`; não editar check/index.html à mão |
 | gerador_orcamento_dias.html | Novo orçamento / Editar itens (iframe) |
 | gerador_revisao_dias.html | Revisão Preço Fixo (iframe) |
 | gerador_icf_dias.html | Gerador ICF (iframe) |

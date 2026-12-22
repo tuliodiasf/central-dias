@@ -1,0 +1,6 @@
+# Check Dias: a página sempre confere se há versão nova antes de usar a guardada no aparelho.
+<IfModule mod_headers.c>
+  <FilesMatch "^(index\.html|manifest\.webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
