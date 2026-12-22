@@ -298,6 +298,7 @@ function cartao(c, st) {
   if ((c.chat || []).length) chips.push(`<span class="chip">${c.chat.length} msg</span>`);
   const insp = cfg.checklists.find(t => t.ativo && t.momento !== 'saida'), p = insp ? progresso(c, insp, cfg) : null;
   return `<button class="card" style="--st:${esc(st.cor)}" data-act="abrir" data-id="${c.id}" draggable="true">
+    ${fotoPrincipal(c) ? `<img class="card-ft" src="${srcDe(fotoPrincipal(c))}" alt="" loading="lazy">` : ''}
     <div class="card-top"><span class="plate"><b>${esc(c.placa)}</b></span><span class="grow"></span><span class="age n${id.nivel} num" title="Tempo útil neste status">${durTxt(id.h)}</span></div>
     <div class="mod">${esc(c.veiculo.modelo)} <span class="muted" style="font-weight:400">${esc(c.cliente.nome.split(" (")[0])}</span></div>
     <div class="relato">${esc(c.relato)}</div>

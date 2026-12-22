@@ -336,23 +336,39 @@ document.addEventListener('dragover', e => { const col = e.target.closest && e.t
 document.addEventListener('drop', e => { const col = e.target.closest && e.target.closest('.col'); document.querySelectorAll('.col.over').forEach(x => x.classList.remove('over')); if (col && arrasta) { e.preventDefault(); const car = S.cars.get(arrasta); arrasta = null; if (car) { S.carId = car.id; tentaStatus(car, col.dataset.col); } } });
 document.addEventListener('dragend', () => { arrasta = null; document.querySelectorAll('.col.over').forEach(x => x.classList.remove('over')); });
 
-function guardaNovo() { try { if (S.novo) localStorage.setItem('rampa.novo', JSON.stringify(Object.assign({}, S.novo, { fotoTras: undefined }))); else localStorage.removeItem('rampa.novo'); } catch (e) {} }
+function guardaNovo() { try { if (S.novo) localStorage.setItem('rampa.novo', JSON.stringify(Object.assign({}, S.novo, { fotoTras: undefined, env: undefined, lendo: undefined }))); else localStorage.removeItem('rampa.novo'); } catch (e) {} }
 
-/* leitura da placa pela foto: a IA lê os caracteres e sugere modelo e cor; a pessoa confere */
-CH.lePlaca = async function (el) {
-  const file = el.files && el.files[0]; el.value = ''; if (!file || !Store.sample) return;
-  S.novo.lendo = true; render();
-  try {
-    const blob = await comprime(file, 1400, 0.82);
-    const r = await Store.sample.json('Leia a placa do veículo desta foto (padrão brasileiro, 7 caracteres: ABC1D23 ou ABC1234). Responda somente um JSON no formato {"placa":"","marca_modelo":"","cor":""}. Em "placa" coloque os 7 caracteres sem hífen, ou vazio se não der para ler com segurança. Em "marca_modelo" coloque marca e modelo só se der para reconhecer pelo visual ou pelos emblemas, senão deixe vazio. Em "cor" a cor predominante do veículo.', { images: [blob], cache: false });
-    const n = S.novo, p = String((r && r.placa) || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    n.lendo = false;
-    if (p) { n.placa = p; if (r.marca_modelo && !n.modelo) n.modelo = String(r.marca_modelo).slice(0, 60); if (r.cor && !n.cor) n.cor = String(r.cor).slice(0, 30); n.lida = placaOk(p) ? 'Placa lida pela foto. Confira os dados antes de salvar.' : 'Li "' + p + '", mas não parece uma placa válida. Corrija no campo.'; }
-    else n.lida = 'Não consegui ler a placa nesta foto. Tente mais de perto ou digite.';
-    try { n.fotoTras = await sobe(file); } catch (e) {}
-    guardaNovo(); CH.placa({ value: n.placa || '' }); render();
-  } catch (e) { S.novo.lendo = false; S.novo.lida = e && e.code === 'rate_limited' ? 'Muitas leituras seguidas. Aguarde um instante ou digite a placa.' : 'A leitura pela foto não está disponível agora. Digite a placa.'; if (e && e.code === 'not_granted') Store.sample = null; render(); }
+/* nova entrada: as fotos vêm primeiro. A da frente é a principal e é nela que a placa é lida. */
+CH.novoFoto = async function (el) {
+  const file = el.files && el.files[0], slot = el.dataset.s; el.value = ''; if (!file || !S.novo) return;
+  const n = S.novo; if (!n.id) n.id = Store.novoId ? Store.novoId() : uid('c');
+  n.fotos = n.fotos || {}; n.env = n.env || {}; n.env[slot] = true; render();
+  const lePlaca = slot === 'frontal' && !placaOk((n.placa || '').toUpperCase().replace(/[^A-Z0-9]/g, '')) && (Store.sample || Store.leituraPlaca);
+  const leitura = lePlaca ? lePlacaNaFoto(file) : null;
+  try { const m = await sobe(file); if (S.novo === n) n.fotos[slot] = m; }
+  catch (e) { toast(e && e.message ? e.message : 'Não foi possível enviar a foto.'); }
+  if (S.novo !== n) return;
+  delete n.env[slot]; guardaNovo(); if (S.view === 'novo') soft();
+  if (leitura) await leitura;
 };
+async function lePlacaNaFoto(file) {
+  const n = S.novo; if (!n) return;
+  n.lendo = true; n.lida = ''; const l = $('#n-lida'); if (l) l.textContent = 'Lendo a placa na foto…';
+  try {
+    if (Store.leituraPlaca) n.lida = await Store.leituraPlaca(file, n);
+    else {
+      const blob = await comprime(file, 1400, 0.82);
+      const r = await Store.sample.json('Leia a placa do veículo desta foto (padrão brasileiro, 7 caracteres: ABC1D23 ou ABC1234). Responda somente um JSON no formato {"placa":"","marca_modelo":"","cor":""}. Em "placa" coloque os 7 caracteres sem hífen, ou vazio se não der para ler com segurança. Em "marca_modelo" coloque marca e modelo só se der para reconhecer pelo visual ou pelos emblemas, senão deixe vazio. Em "cor" a cor predominante do veículo.', { images: [blob], cache: false });
+      const p = String((r && r.placa) || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (p) { n.placa = p; if (r.marca_modelo && !n.modelo) n.modelo = String(r.marca_modelo).slice(0, 60); if (r.cor && !n.cor) n.cor = String(r.cor).slice(0, 30); n.lida = placaOk(p) ? 'Placa lida pela foto. Confira os dados antes de salvar.' : 'Li "' + p + '", mas não parece uma placa válida. Corrija no campo.'; }
+      else n.lida = 'Não consegui ler a placa nesta foto. Digite a placa ou refaça a foto mais de perto.';
+    }
+  } catch (e) { n.lida = e && e.code === 'rate_limited' ? 'Muitas leituras seguidas. Aguarde um instante ou digite a placa.' : 'A leitura pela foto não está disponível agora. Digite a placa.'; if (e && e.code === 'not_granted') Store.sample = null; }
+  n.lendo = false; if (S.novo !== n) return;
+  guardaNovo(); if (S.view === 'novo') { CH.placa({ value: n.placa || '' }); soft(); const l2 = $('#n-lida'); if (l2) l2.textContent = n.lida || ''; }
+}
+ACT.novoDelFoto = function (d) { const n = S.novo; if (n && n.fotos) { delete n.fotos[d.s]; guardaNovo(); render(); } };
+ACT.rola = function (d, el, e) { if (e) e.preventDefault(); const x = document.getElementById(d.v); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 
 /* ---------- partida ---------- */
 function partida(d) {

@@ -18,7 +18,7 @@ const cors = {
 };
 const json = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...cors, 'content-type': 'application/json' } });
 
-const VOCAB = 'Oficina mecânica. Termos comuns: pastilha, disco de freio, fluido DOT 4, coxim, bieleta, pivô, bandeja, terminal de direção, coifa, homocinética, amortecedor, batente, rolamento, cubo, correia dentada, tensor, bomba d\'água, válvula termostática, vela, bobina, bico injetor, corpo de borboleta, sonda lambda, catalisador, junta do cabeçote, retentor, cárter, filtro de óleo, filtro de ar, filtro de cabine, palheta, alinhamento, balanceamento, cambagem, scanner, código de falha.';
+const VOCAB = 'Oficina mecânica. Quantidades sempre em algarismos (2 bieletas, 1 par de amortecedores). Termos comuns: pastilha, disco de freio, fluido DOT 4, coxim, bieleta, pivô, bandeja, terminal de direção, coifa, homocinética, amortecedor, batente, rolamento, cubo, correia dentada, tensor, bomba d\'água, válvula termostática, vela, bobina, bico injetor, corpo de borboleta, sonda lambda, catalisador, junta do cabeçote, retentor, cárter, filtro de óleo, filtro de ar, filtro de cabine, palheta, alinhamento, balanceamento, cambagem, scanner, código de falha.';
 
 async function membro(req: Request) {
   const auth = req.headers.get('authorization') || '';
@@ -76,6 +76,25 @@ async function transcrever(arq: Blob, nome: string) {
   return { texto: '', modelo: '', erro: ultimo };
 }
 
+// Pedido de peças falado: devolve uma lista com quantidade e nome, para o mecânico só conferir.
+async function listaPecas(texto: string) {
+  const instr = 'Você recebe a fala de um mecânico brasileiro pedindo peças. Responda somente um JSON no formato {"itens":[{"q":1,"nome":""}]}. Regras: uma linha por peça; "q" é a quantidade em número inteiro; "par", "dois", "duas", "os dois lados" valem 2; "jogo" ou "kit" contam como 1 unidade do jogo ou kit, a não ser que a pessoa diga quantos; sem quantidade dita, use 1. "nome" no singular, com a primeira letra maiúscula, mantendo posição e lado quando ditos (dianteiro, traseiro, esquerdo, direito) e a especificação (DOT 4, 5W30). Quando houver unidade de medida (litro, metro), mantenha no nome, por exemplo "Litro de óleo 5W30". Não invente peça que não foi dita e não repita a mesma peça. Se a fala não tiver nenhuma peça, responda {"itens":[]}.';
+  for (const model of M_VISAO) {
+    const r = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST', headers: { Authorization: 'Bearer ' + KEY, 'content-type': 'application/json' },
+      body: JSON.stringify({ model, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: instr }, { role: 'user', content: texto }] })
+    });
+    const j = await r.json().catch(() => null);
+    if (!r.ok) continue;
+    try {
+      const o = JSON.parse(String(j?.choices?.[0]?.message?.content || '{}'));
+      const itens = (Array.isArray(o.itens) ? o.itens : []).map((i: any) => ({ q: Math.max(1, Math.min(99, parseInt(i?.q, 10) || 1)), nome: String(i?.nome || '').trim().slice(0, 80) })).filter((i: any) => i.nome);
+      return itens.slice(0, 40);
+    } catch (_e) { return []; }
+  }
+  return [];
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'Método não suportado.' }, 405);
@@ -92,6 +111,11 @@ Deno.serve(async (req: Request) => {
       if (a.size > 20 * 1024 * 1024) return json({ error: 'Áudio muito longo. Grave em partes menores.' }, 413);
       const t = await transcrever(a, a.name || 'audio.webm');
       if (t.erro) return json({ error: 'Não consegui transcrever agora. Tente de novo.' }, 502);
+      if (String(fd.get('modo') || '') === 'pecas' && t.texto) {
+        let itens: unknown[] = [];
+        try { itens = await listaPecas(t.texto); } catch (_e) { /* se a lista falhar, o texto transcrito ainda volta */ }
+        return json({ texto: t.texto, itens });
+      }
       return json({ texto: t.texto });
     }
 

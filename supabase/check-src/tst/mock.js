@@ -36,7 +36,7 @@
     },
     from: t => new Q(t),
     storage: { from: () => ({ async upload(p, b) { DB.storage[p] = b.size; return { error: null }; }, async createSignedUrls(ps) { return { data: ps.map(p => ({ path: p, signedUrl: 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==' })) }; } }) },
-    functions: { async invoke(n, { body }) { DB.chamadas.push('fn:' + n + ':' + (body instanceof FormData ? 'audio' : body.acao)); if (body instanceof FormData) return { data: { texto: 'duas pastilhas dianteiras' }, error: null }; return { data: { placa: 'HIG6723', ficha: { veiculo: 'KIA CERATO EX', ano: '2011', anoModelo: '2012', cor: 'PRATA', ficha: { combustivel: 'ALCOOL / GASOLINA', cambio: 'AUTOMATICA' } } }, error: null }; } },
+    functions: { async invoke(n, { body }) { DB.chamadas.push('fn:' + n + ':' + (body instanceof FormData ? 'audio' : body.acao)); if (body instanceof FormData) { await new Promise(r => setTimeout(r, 500)); return body.get('modo') === 'pecas' ? { data: { texto: 'duas bieleta e um par de batente', itens: [{ q: 2, nome: 'Bieleta' }, { q: 2, nome: 'Kit batente' }] }, error: null } : { data: { texto: 'duas pastilhas dianteiras' }, error: null }; } return { data: { placa: 'HIG6723', ficha: { veiculo: 'VW T CROSS TSI TSI', ano: '2011', anoModelo: '2012', cor: 'PRATA', ficha: { combustivel: 'ALCOOL / GASOLINA', cambio: 'AUTOMATICA' } } }, error: null }; } },
     channel() { const c = { on() { return c; }, subscribe() { return c; } }; return c; },
   }) };
 })();

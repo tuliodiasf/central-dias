@@ -1,22 +1,32 @@
 /* ===== Rampa: nova entrada e ficha do carro ===== */
 const seg = (act, k, atual, ops) => `<div class="seg" role="group">${ops.map(([v, t]) => `<button type="button" data-act="${act}" data-k="${k}" data-v="${v}" aria-pressed="${String(atual) === String(v)}">${esc(t)}</button>`).join('')}</div>`;
 
+function slotNovo(n, f) {
+  const m = n.fotos && n.fotos[f.id], env = n.env && n.env[f.id], frente = f.id === 'frontal';
+  if (m) return `<div class="slot done">${midia(m)}<span class="cap">${esc(f.nome)}${frente ? ' · principal' : ''}</span><button class="x" data-act="novoDelFoto" data-s="${f.id}" aria-label="Remover foto">${IC.x}</button></div>`;
+  return `<label class="slot${f.obrig ? ' req' : ''}${frente ? ' first' : ''}${env ? ' busy' : ''}">${IC.cam}<span>${env ? 'Enviando…' : esc(f.nome)}</span>${frente ? '<span class="chip dark">Lê a placa</span>' : f.obrig ? '<span class="chip ru">Obrigatória</span>' : ''}<input type="file" accept="image/*" capture="environment" data-ch="novoFoto" data-s="${f.id}" aria-label="Fotografar ${esc(f.nome)}"${env ? ' disabled' : ''}></label>`;
+}
 function viewNovo() {
   const n = S.novo, cfg = S.cfg, tipo = cfg.tipos.find(t => t.id === n.tipo) || cfg.tipos[0];
   const campo = (k, rot, extra = '') => `<label class="f">${rot}<input class="in" id="n-${k}" data-in="novo" data-k="${k}" value="${esc(n[k] || '')}" ${extra}></label>`;
   const tecs = cfg.equipe.filter(u => u.ativo && u.papel === 'tecnico');
-  return `<div class="stack" style="max-width:760px;margin:0 auto">
+  const fotos = n.fotos || {}, feitas = cfg.fotos.filter(f => fotos[f.id]).length, faltam = cfg.fotos.filter(f => f.obrig && !fotos[f.id]).length;
+  const le = !!(Store.sample || Store.leituraPlaca), temFrente = !!fotos.frontal;
+  const okV = placaOk((n.placa || '').toUpperCase().replace(/[^A-Z0-9]/g, '')) && (n.modelo || '').trim(), okC = (n.nome || '').trim(), okR = (n.relato || '').trim() && (!cfg.regras.previsao || n.previsao);
+  const passo = (i, t, ok) => `<a class="stp${ok ? ' ok' : ''}" href="#np-${i}" data-act="rola" data-v="np-${i}"><i>${ok ? '✓' : i}</i>${t}</a>`;
+  return `<div class="stack novo" style="max-width:820px;margin:0 auto">
     <div class="row"><button class="ico" data-act="ir" data-v="patio" aria-label="Voltar">${IC.back}</button><h1 class="grow">Nova entrada</h1><button class="btn sm" data-act="limpaNovo">Limpar</button></div>
+    <nav class="stps" aria-label="Etapas">${passo(1, 'Fotos', feitas && !faltam)}${passo(2, 'Veículo', okV)}${passo(3, 'Cliente', okC)}${passo(4, 'Serviço', okR)}</nav>
     ${S.novoErr.length ? `<div class="blk"><b>Confira antes de salvar:</b><ul style="margin:6px 0 0;padding-left:18px">${S.novoErr.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : ''}
-    <div class="panel stack">
-      <h3>Tipo de atendimento</h3>
-      ${seg('novoSet', 'tipo', n.tipo, cfg.tipos.map(t => [t.id, t.nome]))}
-      ${tipo.origem ? campo('origem', 'O.S. ou atendimento de origem', 'placeholder="Número da O.S. anterior"') : ''}
+    <div class="panel stack" id="np-1">
+      <div class="row" style="justify-content:space-between"><h3>1. Fotos do veículo</h3><span class="chip ${faltam ? '' : 'ok'}">${feitas} de ${cfg.fotos.length}${faltam ? ' · faltam ' + faltam + ' obrigatórias' : ''}</span></div>
+      ${temFrente ? '' : `<label class="btn ink big cta${n.env && n.env.frontal ? ' busy' : ''}" style="position:relative;overflow:hidden">${IC.cam} ${n.env && n.env.frontal ? 'Enviando a foto…' : 'Fotografar a frente do veículo'}<input type="file" accept="image/*" capture="environment" data-ch="novoFoto" data-s="frontal" style="position:absolute;inset:0;opacity:0" aria-label="Fotografar a frente do veículo"${n.env && n.env.frontal ? ' disabled' : ''}></label>
+      <p class="small muted" style="margin:0">Comece pela frente, com a placa aparecendo. ${le ? 'O sistema lê a placa nesta foto, preenche os dados do veículo e usa ela como foto principal.' : 'Ela vira a foto principal do veículo.'}</p>`}
+      <p class="small" id="n-lida" style="margin:0;font-weight:600">${esc(n.lendo ? 'Lendo a placa na foto…' : n.lida || '')}</p>
+      <div class="slots">${cfg.fotos.map(f => slotNovo(n, f)).join('')}</div>
     </div>
-    <div class="panel stack">
-      <h3>Veículo</h3>
-      ${(Store.sample || Store.placaIA) ? `<label class="btn ink big" style="position:relative;overflow:hidden">${IC.cam} ${n.lendo ? 'Lendo a placa…' : 'Ler a placa pela foto'}<input type="file" accept="image/*" capture="environment" data-ch="lePlaca" style="position:absolute;inset:0;opacity:0" aria-label="Fotografar a traseira para ler a placa"${n.lendo ? ' disabled' : ''}></label>` : ''}
-      <p class="small" id="n-lida" style="margin:0;font-weight:600">${esc(n.lida || '')}</p>
+    <div class="panel stack" id="np-2">
+      <h3>2. Veículo</h3>
       <div class="grid2">
         <label class="f">Placa<input class="in" id="n-placa" data-in="novo" data-k="placa" data-ch="placa" value="${esc(n.placa || '')}" maxlength="8" autocapitalize="characters" placeholder="ABC1D23" style="font:700 22px var(--display);letter-spacing:.08em;text-transform:uppercase"></label>
         ${campo('modelo', 'Marca e modelo', 'placeholder="Ex.: Kia Sportage EX"')}
@@ -29,13 +39,15 @@ function viewNovo() {
       <div class="row"><span class="small muted" style="min-width:90px">Câmbio</span>${seg('novoSet', 'cambio', n.cambio, CAMBIOS)}</div>
       <div class="row"><span class="small muted" style="min-width:90px">Tanque</span>${seg('novoSet', 'nivel', n.nivel, [[0, 'Reserva'], [1, '1/4'], [2, '1/2'], [3, '3/4'], [4, 'Cheio']])}</div>
     </div>
-    <div class="panel stack">
-      <h3>Cliente</h3>
+    <div class="panel stack" id="np-3">
+      <h3>3. Cliente</h3>
       <div class="grid2">${campo('nome', 'Nome')}${campo('tel', 'WhatsApp com DDD', 'inputmode="tel"')}</div>
       <label class="sw"><input type="checkbox" data-ch="novoChk" data-k="aguarda" ${n.aguarda ? 'checked' : ''}><div><b>Cliente aguarda na loja</b><span>O carro sobe para o topo da fila e fica marcado no pátio.</span></div></label>
     </div>
-    <div class="panel stack">
-      <h3>Reclamação e combinado</h3>
+    <div class="panel stack" id="np-4">
+      <h3>4. Reclamação e combinado</h3>
+      <div><span class="small muted">Tipo de atendimento</span>${seg('novoSet', 'tipo', n.tipo, cfg.tipos.map(t => [t.id, t.nome]))}</div>
+      ${tipo.origem ? campo('origem', 'O.S. ou atendimento de origem', 'placeholder="Número da O.S. anterior"') : ''}
       <label class="f"><span class="row" style="justify-content:space-between">Relato do cliente, nas palavras dele ${micBtn('n-relato')}</span><textarea class="in" id="n-relato" data-in="novo" data-k="relato" placeholder="O que o cliente sente, quando acontece e desde quando">${esc(n.relato || '')}</textarea></label>
       ${campo('pertences', 'Pertences e objetos de valor no veículo', 'placeholder="Ex.: cadeirinha, óculos no console"')}
       <div class="grid2">
@@ -43,7 +55,7 @@ function viewNovo() {
         <label class="f">Técnico<select class="in" id="n-tecnico" data-in="novo" data-k="tecnico"><option value="">Definir depois</option>${tecs.map(u => `<option value="${u.id}"${n.tecnico === u.id ? ' selected' : ''}>${esc(u.nome)}</option>`).join('')}</select></label>
       </div>
     </div>
-    <button class="btn pri big" data-act="criar">Registrar entrada e tirar as fotos</button>
+    <div class="novo-fim"><button class="btn pri big" data-act="criar">Registrar entrada</button></div>
   </div>`;
 }
 const placaOk = p => /^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(p);
@@ -69,9 +81,10 @@ function criaCarro() {
     status: cfg.status[0].id, criado: agora.toISOString(), desde: agora.toISOString(), criadoPor: S.me, consultor: S.me, tecnicos: n.tecnico ? [n.tecnico] : [],
     fotos: {}, extras: [], avarias: [], cl: {}, pecas: [], chat: [], ops: {}, hist: [{ s: cfg.status[0].id, de: agora.toISOString(), por: S.me }], log: [],
   };
-  if (n.fotoTras && cfg.fotos.some(f => f.id === 'traseira')) car.fotos.traseira = n.fotoTras;
+  car.fotos = Object.assign({}, n.fotos || {});
+  if (n.chassi) car.veiculo.chassi = n.chassi;
   salva(car, 'Entrada registrada');
-  S.novo = null; guardaNovo(); S.view = 'car'; S.carId = car.id; S.tab = 'fotos'; S.clTpl = null; toast('Entrada ' + car.num + ' registrada'); render();
+  S.novo = null; guardaNovo(); S.view = 'car'; S.carId = car.id; S.tab = fotosFaltando(car, cfg).length ? 'fotos' : 'resumo'; S.clTpl = null; toast('Entrada ' + car.num + ' registrada'); render();
 }
 
 /* ---------- ficha do carro ---------- */
@@ -222,12 +235,12 @@ function tabChat(car) {
   const ms = car.chat || [];
   return `<div class="row"><span class="chip dark">Chat interno</span><span class="small muted">O cliente não vê estas mensagens.</span></div>
     <div class="chat">${ms.length ? ms.map(m => `<div class="msg${m.por === S.me ? ' me' : ''}${m.pc ? ' pc' : ''}"><small>${esc(nomeDe(m.por))} · ${fmtD(m.em)}${m.pc ? ' · <b>Pedido de peças</b>' : ''}</small>${esc(m.txt || '')}${m.a ? '<br>' + midia(m) : ''}</div>`).join('') : '<p class="muted">Sem mensagens. O técnico pede as peças por aqui, falando ou escrevendo, e o consultor responde.</p>'}</div>
-    <div class="row" style="position:sticky;bottom:64px"><button class="btn sm" data-act="msgPc" aria-pressed="${!!S.d.msgPc}" style="${S.d.msgPc ? 'background:var(--warn);border-color:var(--warn);color:#fff' : 'background:var(--surface)'}">${S.d.msgPc ? 'Pedido de peças: escreva ou dite a lista' : '+ Pedir peças'}</button></div>
+    <div class="row" style="position:sticky;bottom:64px"><button class="btn sm" data-act="msgPc" aria-pressed="${!!S.d.msgPc}" style="${S.d.msgPc ? 'background:var(--warn);border-color:var(--warn);color:#fff' : 'background:var(--surface)'}">${S.d.msgPc ? 'Pedido de peças ligado' : '+ Pedir peças'}</button>${S.d.msgPc ? `<span class="small muted">${Store.dict ? 'Toque no microfone e fale as peças com a quantidade. Cada fala entra como uma linha da lista.' : 'Escreva uma peça por linha, com a quantidade.'}</span>` : ''}</div>
     ${Store.dict ? '' : '<p class="small muted" style="margin:0">Para falar em vez de digitar, toque no microfone do teclado do celular.</p>'}
     <div class="composer">
       <label class="ico" style="position:relative;overflow:hidden" title="Anexar foto ou vídeo">${IC.cam}<input type="file" accept="image/*,video/*" data-ch="foto" data-alvo="chat" style="position:absolute;inset:0;opacity:0" aria-label="Anexar foto ou vídeo"></label>
       ${micBtn('msgTxt')}
-      <textarea class="in grow" id="msgTxt" data-in="d" data-k="msg" placeholder="Mensagem para a equipe" aria-label="Mensagem">${esc(S.d.msg || '')}</textarea>
+      <textarea class="in grow" id="msgTxt" data-in="d" data-k="msg" placeholder="${S.d.msgPc ? '2 × Bieleta dianteira' : 'Mensagem para a equipe'}" aria-label="Mensagem"${S.d.msgPc ? ' style="min-height:112px;height:112px"' : ''}>${esc(S.d.msg || '')}</textarea>
       <button class="btn pri" data-act="enviaMsg" aria-label="Enviar">${IC.send}</button></div>`;
 }
 

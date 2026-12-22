@@ -140,14 +140,13 @@ function cfgPadrao() {
       { id: 'cancel', nome: 'Cancelada', cor: '#3d4652', fase: 'fim', sla: 0, cli: 'Atendimento cancelado', motivo: true },
     ],
     fotos: [
-      { id: 'principal', nome: 'Principal (3/4 frente)', obrig: true },
       { id: 'frontal', nome: 'Frente', obrig: true },
-      { id: 'traseira', nome: 'Traseira com placa', obrig: true },
+      { id: 'traseira', nome: 'Traseira', obrig: true },
       { id: 'direita', nome: 'Lateral direita', obrig: true },
       { id: 'esquerda', nome: 'Lateral esquerda', obrig: true },
       { id: 'painel', nome: 'Painel ligado (km e luzes)', obrig: true },
-      { id: 'chassi', nome: 'Chassi ou etiqueta', obrig: false },
-      { id: 'motor', nome: 'Motor', obrig: false },
+      { id: 'motor', nome: 'Compartimento do motor', obrig: false },
+      { id: 'chassi', nome: 'Número do chassi', obrig: false },
       { id: 'estepe', nome: 'Estepe e chave de roda', obrig: false },
     ],
     checklists: checklistsPadrao(),
@@ -278,6 +277,8 @@ function idade(car, cfg, agora) {
 function atrasado(car, cfg, agora) {
   return !!car.previsao && stDe(cfg, car.status).fase !== 'fim' && +new Date(car.previsao) < +agora;
 }
+/* a foto principal é sempre a da frente; carros antigos podem ter a posição "principal" */
+const fotoPrincipal = car => { const f = (car && car.fotos) || {}; return f.frontal || f.principal || null; };
 const fotosFaltando = (car, cfg) => cfg.fotos.filter(f => f.obrig && !(car.fotos && car.fotos[f.id]));
 const pecasPend = car => (car.pecas || []).filter(p => p.st < 3);
 

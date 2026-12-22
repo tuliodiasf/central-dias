@@ -253,10 +253,16 @@
 
   /* ---------- placa: a IA lê a foto e a ficha vem da consulta que a Central já tem ---------- */
   const titulo = s => String(s || '').toLowerCase().replace(/(^|[\s/-])([a-zà-ú])/g, (m, a, b) => a + b.toUpperCase()).trim();
+  /* "VW T CROSS TSI TSI" vira "VW T Cross TSI": tira repetição e mantém siglas em maiúsculas */
+  function nomeVeiculo(t) {
+    const out = [];
+    String(t || '').replace(/[\/]/g, ' ').split(/\s+/).filter(Boolean).forEach(w => { if (!out.length || out[out.length - 1].toUpperCase() !== w.toUpperCase()) out.push(w); });
+    return out.map(w => (w.length <= 3 || /\d/.test(w)) ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1).toLowerCase()).join(' ').slice(0, 60);
+  }
   function aplicaFicha(n, f) {
     if (!f || f.error) return false;
     const fi = f.ficha || {};
-    if (f.veiculo && !n.modelo) n.modelo = titulo(f.veiculo).slice(0, 60);
+    if (f.veiculo && !n.modelo) n.modelo = nomeVeiculo(f.veiculo);
     if (!n.ano && (f.anoModelo || f.ano)) n.ano = String(f.anoModelo || f.ano).slice(0, 4);
     if (!n.cor && f.cor) n.cor = titulo(f.cor).slice(0, 30);
     const cb = String(fi.combustivel || f.combustivel || '').toLowerCase();
@@ -288,51 +294,59 @@
     placaBase(el);
     const n = S.novo; if (n && placaOk(n.placa || '') && !(n.modelo || '').trim()) buscaFicha(n.placa);
   };
-  CH.lePlaca = async function (el) {
-    const file = el.files && el.files[0]; el.value = ''; if (!file) return;
-    const n = S.novo; if (!n.id) n.id = uuid();
-    n.lendo = true; n.lida = ''; render();
-    try {
-      const img = await lerData(await comprime(file, 1400, 0.82));
-      const { data, error } = await supa.functions.invoke('chk-ia', { body: { acao: 'placa', imagem: img } });
-      if (error) throw error;
-      n.lendo = false;
-      if (data && data.placa) {
-        n.placa = data.placa; ultPlaca = data.placa;
-        n.lida = aplicaFicha(n, data.ficha) ? 'Placa lida e dados do veículo preenchidos. Confira antes de salvar.' : 'Placa lida pela foto. Confira e complete os dados.';
-      } else n.lida = (data && data.error) || 'Não consegui ler a placa nesta foto. Tente mais de perto ou digite.';
-      try { n.fotoTras = await sobe(file); } catch (e) {}
-      guardaNovo(); placaBase({ value: n.placa || '' }); render();
-    } catch (e) { n.lendo = false; n.lida = 'A leitura pela foto não está disponível agora. Digite a placa.'; render(); }
+  Store.leituraPlaca = async function (file, n) {
+    const img = await lerData(await comprime(file, 1400, 0.82));
+    const { data, error } = await supa.functions.invoke('chk-ia', { body: { acao: 'placa', imagem: img } });
+    if (error) throw error;
+    if (data && data.placa) { n.placa = data.placa; ultPlaca = data.placa; return aplicaFicha(n, data.ficha) ? 'Placa lida e dados do veículo preenchidos. Confira antes de salvar.' : 'Placa lida pela foto. Confira e complete os dados.'; }
+    return 'Não consegui ler a placa nesta foto. Digite a placa ou refaça a foto mais de perto.';
   };
 
-  /* ---------- voz: grava, envia e devolve o texto para a pessoa conferir ---------- */
+  /* ---------- voz: grava, mostra o que está acontecendo e devolve o texto para a pessoa conferir ---------- */
   if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder) {
-    let rec = null, partes = [], fluxo = null, limite = null, aoFinal = () => {}, aoEstado = () => {};
-    const fim = () => { if (fluxo) fluxo.getTracks().forEach(t => t.stop()); fluxo = null; rec = null; clearTimeout(limite); };
+    let rec = null, partes = [], fluxo = null, limite = null, relogio = null, t0 = 0, aoFinal = () => {}, aoEstado = () => {};
+    const pilula = (txt, cls) => {
+      let p = document.getElementById('vozpill');
+      if (!txt) { if (p) p.remove(); return; }
+      if (!p) { p = document.createElement('div'); p.id = 'vozpill'; p.setAttribute('role', 'status'); document.body.appendChild(p); }
+      p.className = cls || ''; p.textContent = txt;
+    };
+    const botoes = st => document.querySelectorAll('.mic[aria-pressed="true"]').forEach(b => { if (st) b.dataset.st = st; else delete b.dataset.st; });
+    const fim = () => { if (fluxo) fluxo.getTracks().forEach(t => t.stop()); fluxo = null; rec = null; clearTimeout(limite); clearInterval(relogio); };
+    const pronto = () => { pilula(''); botoes(null); aoEstado({ state: 'idle' }); };
     Store.dict = {
       onFinal(f) { aoFinal = f; }, onState(f) { aoEstado = f; },
       async start() {
-        try { fluxo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+        try { fluxo = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } }); }
         catch (e) { const er = new Error('mic'); er.code = 'not_granted'; throw er; }
-        partes = []; rec = new MediaRecorder(fluxo);
+        partes = []; try { rec = new MediaRecorder(fluxo, { audioBitsPerSecond: 32000 }); } catch (e) { rec = new MediaRecorder(fluxo); }
+        const alvo = S.micFor, pecas = alvo === 'msgTxt' && !!S.d.msgPc;
         rec.ondataavailable = e => { if (e.data && e.data.size) partes.push(e.data); };
         rec.onstop = async () => {
           const tipo = (rec && rec.mimeType) || 'audio/webm', blob = new Blob(partes, { type: tipo }); fim();
-          if (blob.size < 1200) { toast('Não ouvi nada. Segure perto da boca e fale.'); return aoEstado({ state: 'idle' }); }
-          toast('Transcrevendo…');
+          if (blob.size < 1200) { toast('Não ouvi nada. Fale perto do celular.'); return pronto(); }
+          pilula('Transcrevendo…', 'env'); botoes('env');
           try {
             const fd = new FormData(); fd.append('audio', new File([blob], /mp4|aac|m4a/.test(tipo) ? 'audio.mp4' : /ogg/.test(tipo) ? 'audio.ogg' : 'audio.webm', { type: tipo }));
+            if (pecas) fd.append('modo', 'pecas');
             const { data, error } = await supa.functions.invoke('chk-ia', { body: fd });
             if (error) throw error;
-            if (data && data.texto) aoFinal({ text: data.texto }); else toast('Não entendi o áudio. Tente de novo, mais perto do celular.');
+            const itens = pecas && data && Array.isArray(data.itens) ? data.itens.filter(i => i && i.nome) : [];
+            if (itens.length) {
+              const ta = document.getElementById(alvo);
+              if (ta) { ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + itens.map(i => (parseInt(i.q, 10) || 1) + ' × ' + String(i.nome).trim()).join('\n'); ta.dispatchEvent(new Event('input', { bubbles: true })); ta.scrollTop = ta.scrollHeight; }
+            } else if (data && data.texto) aoFinal({ text: data.texto });
+            else toast('Não entendi o áudio. Tente de novo, mais perto do celular.');
           } catch (e) { toast('Não foi possível transcrever agora. Tente de novo ou digite.'); }
-          aoEstado({ state: 'idle' });
+          pronto();
         };
-        rec.start(); limite = setTimeout(() => { if (rec && rec.state === 'recording') rec.stop(); }, 120000);
-        toast('Gravando. Toque de novo no microfone para terminar.');
+        rec.start(); t0 = Date.now(); botoes('rec');
+        const tique = () => { const s = Math.floor((Date.now() - t0) / 1000); pilula('● Gravando ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + ' · toque no microfone para terminar', 'rec'); };
+        tique(); relogio = setInterval(tique, 500);
+        setTimeout(() => botoes('rec'), 30);
+        limite = setTimeout(() => { if (rec && rec.state === 'recording') rec.stop(); }, 120000);
       },
-      async stop() { if (rec && rec.state === 'recording') rec.stop(); else { fim(); aoEstado({ state: 'idle' }); } },
+      async stop() { if (rec && rec.state === 'recording') { clearInterval(relogio); rec.stop(); } else { fim(); pronto(); } },
     };
     ligaDitado(Store.dict);
   }
